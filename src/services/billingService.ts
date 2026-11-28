@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import type { PaymentGateway } from "@/adapters/payment/PaymentGateway";
 import type { NormalizedPaymentEvent, RenewedSubscription } from "@/types/billing";
@@ -121,6 +122,18 @@ export function hasPlanAccess(subscription: Subscription, now: Date = new Date()
   if (subscription.status === "canceled") return withinPeriod;
   if (!ACCESS_STATUSES.has(subscription.status)) return false;
   return subscription.renews || withinPeriod;
+}
+
+/**
+ * Empresa e plano do evento só valem com ids no formato do banco (uuid). Referência mal formada
+ * (digitada à mão no gateway, de teste ou de outro sistema) vira "sem empresa": o evento é
+ * ignorado com 200 em vez de estourar na consulta, o que pausaria a fila do gateway.
+ */
+export function withValidReference(event: NormalizedPaymentEvent): NormalizedPaymentEvent {
+  const valid = (id: string | null) => id !== null && z.uuid().safeParse(id).success;
+  if ((event.companyId === null || valid(event.companyId)) && (event.planId === null || valid(event.planId))) return event;
+  console.warn(`[billing] referência de empresa/plano inválida ignorada (gateway=${event.gateway}, sub=${event.externalSubscriptionId ?? "-"})`);
+  return { ...event, companyId: null, planId: null };
 }
 
 export function createBillingService(repo: BillingRepository) {

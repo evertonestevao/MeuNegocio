@@ -6,7 +6,7 @@ import { endCompanyResellerLink, getCommissionService } from "@/modules/reseller
 import { createSupabaseAuditRepository } from "@/repositories/supabase/auditRepository";
 import { createSupabaseBillingRepository } from "@/repositories/supabase/billingRepository";
 import { createAuditService } from "@/services/auditService";
-import { createBillingService } from "@/services/billingService";
+import { createBillingService, withValidReference } from "@/services/billingService";
 import { getSupabaseAdminClient } from "./supabase-admin";
 
 /**
@@ -21,7 +21,7 @@ export async function handlePaymentWebhook(request: Request): Promise<Response> 
   try {
     const gateway = getPaymentGateway();
     // Cada adapter lê o próprio header de autenticação (Stripe-Signature, asaas-access-token...).
-    const event = await gateway.handleWebhook({ payload, headers: request.headers });
+    const event = withValidReference(await gateway.handleWebhook({ payload, headers: request.headers }));
 
     const admin = getSupabaseAdminClient();
     const billingRepo = createSupabaseBillingRepository(admin);

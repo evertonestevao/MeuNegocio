@@ -8,6 +8,7 @@ import {
   type BillingRepository,
   isCardlessTrial,
   isPilotSubscription,
+  withValidReference,
 } from "./billingService";
 
 function makePlan(overrides: Partial<Plan>): Plan {
@@ -1105,3 +1106,25 @@ describe("plano piloto (preço 0, privado, sem prazo)", () => {
     expect(state.subscriptions).toHaveLength(1);
   });
 });
+
+describe("withValidReference", () => {
+  const base: NormalizedPaymentEvent = {
+    type: "subscription.activated", gateway: "asaas", externalSubscriptionId: "sub_1", externalCustomerId: "cus_1",
+    companyId: "11111111-1111-4111-8111-111111111111", planId: "22222222-2222-4222-8222-222222222222",
+    currentPeriodStart: null, currentPeriodEnd: null, cancelAtPeriodEnd: false,
+  };
+
+  it("mantém empresa e plano com ids válidos, e evento sem referência", () => {
+    expect(withValidReference(base)).toBe(base);
+    const semReferencia = { ...base, companyId: null, planId: null };
+    expect(withValidReference(semReferencia)).toBe(semReferencia);
+  });
+
+  it("referência mal formada vira evento sem empresa, que a cobrança ignora sem erro", async () => {
+    const event = withValidReference({ ...base, companyId: "company-teste", planId: "plan-anual" });
+    expect(event).toMatchObject({ companyId: null, planId: null, externalSubscriptionId: "sub_1" });
+    const service = createBillingService(makeRepo({ plans: [], subscriptions: [] }));
+    await expect(service.applyPaymentEvent(event)).resolves.toEqual({ ignored: true });
+  });
+});
+
