@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EXPENSE_KIND_LABEL } from "@/features/expenses/schemas";
 import { formatQuoteNumber } from "@/features/quotes/status";
 import { ReceivableList } from "@/features/receivables/components/receivable-list";
+import { ReportButton } from "@/features/reports/components/report-button";
+import { getExpenseService } from "@/server/finance";
 import { CashFlowCard } from "@/features/finance/components/cash-flow-card";
 import { addMonths, formatMonth, isValidDate } from "@/lib/calendar";
 import { formatDate, todayInTimezone } from "@/lib/dates";
@@ -71,6 +73,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const profile = await (await getCompanyProfileService()).get(active.id);
   const today = todayInTimezone(profile.timezone);
   const month = isValidDate(`${params.m}-01`) ? `${params.m}-01` : `${today.slice(0, 7)}-01`;
+  const cards = await (await getExpenseService()).listCards({ companyId: active.id, role: active.role });
   const overview = await (await getFinanceService()).getOverview({ companyId: active.id, role: active.role }, month, today);
   const targetMarginPercent = profile.target_margin_percent ?? 20;
   const results = await (await getServiceCostService()).getForQuotes(
@@ -105,6 +108,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
           <ChevronRight className="size-4" />
         </Button>
+        <div className="ml-auto">
+          <ReportButton companyName={active.name} cards={cards} today={today} />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

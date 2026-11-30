@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 import { MaskedInput } from "@/components/masked-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PAYMENT_METHOD_LABEL, categoryNameSchema, parseExpenseForm, parseExpenseTemplateForm, parseSupplierForm } from "@/features/expenses/schemas";
+import { PAYMENT_METHOD_LABEL, cardNameSchema, categoryNameSchema, parseExpenseForm, parseExpenseTemplateForm, parseSupplierForm } from "@/features/expenses/schemas";
 import { SupplierCombobox, type SupplierOption } from "./supplier-combobox";
 import { addDays, formatDate } from "@/lib/dates";
 import { centsToMoneyInput, formatCents, parseMoneyToCents } from "@/lib/money";
 import { MAX_INSTALLMENTS, buildPayableInstallments, currentPayablePlan, installmentsLocked, payableStatus, type PayableMode } from "@/lib/payables";
 import {
+  deleteCardAction,
+  saveCardAction,
   deleteExpenseAction,
   deleteExpenseCategoryAction,
   deleteExpenseTemplateAction,
@@ -23,7 +25,7 @@ import {
   saveExpenseTemplateAction,
   saveSupplierAction,
 } from "@/server/actions/expenses";
-import type { Expense, ExpenseCategory, ExpenseTemplate, Supplier } from "@/types/finance";
+import type { Expense, ExpenseCategory, ExpenseTemplate, PaymentCard, Supplier } from "@/types/finance";
 
 const SELECT_CLASS =
   "border-input h-11 md:h-9 w-full rounded-lg border bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
@@ -41,6 +43,7 @@ export interface ExpenseFormOptions {
   /** Orçamentos aprovados ou fechados que podem receber o gasto. */
   quotes?: ExpenseQuoteOption[];
   suppliers?: SupplierOption[];
+  cards?: PaymentCard[];
   /** Hoje no fuso da empresa: o pagamento não pode ser depois dele. */
   today: string;
 }
@@ -84,6 +87,24 @@ function EmployeeSelect({ id, value, options }: { id: string; value?: string | n
           </option>
         ))}
     </select>
+  );
+}
+
+/** Cartão usado no crédito. O do gasto continua na lista mesmo se já foi excluído do cadastro. */
+function CardSelect({ prefix, expense, cards }: { prefix: string; expense?: Expense; cards: PaymentCard[] }) {
+  const current = expense?.card_id ?? "";
+  const options = current && !cards.some((card) => card.id === current) ? [...cards, { id: current, name: `${expense?.card_name ?? "Cartão"} (excluído)` }] : cards;
+  return (
+    <Field id={`${prefix}-card`} label="Cartão" hint={options.length === 0 ? "Cadastre os cartões na aba “Cartões” para separá-los no relatório." : undefined}>
+      <select id={`${prefix}-card`} name="cardId" defaultValue={current || (!expense && options.length === 1 ? options[0].id : "")} className={SELECT_CLASS}>
+        <option value="">Não informado</option>
+        {options.map((card) => (
+          <option key={card.id} value={card.id}>
+            {card.name}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
 
@@ -292,6 +313,7 @@ function ExpenseFields({ expense, options, defaultDate, defaultQuoteId }: { expe
           ))}
         </select>
       </Field>
+      {method === "credit" ? <CardSelect prefix={prefix} expense={expense} cards={options.cards ?? []} /> : null}
       <PaymentFields prefix={prefix} expense={expense} amountCents={parseMoneyToCents(amount)} expenseDate={date} method={method} today={options.today} />
       {canLinkQuote && options.quotes ? (
         lockedQuote ? (
@@ -591,6 +613,57 @@ export function DeleteSupplierButton({ supplier }: { supplier: Supplier }) {
       )}
     >
       <input type="hidden" name="supplierId" value={supplier.id} />
+    </DialogForm>
+  );
+}
+
+function validateCard(formData: FormData) {
+  return cardNameSchema.parse(formData.get("name") ?? "");
+}
+
+export function CardFormButton({ card }: { card?: PaymentCard }) {
+  const id = `${card?.id ?? "new-card"}-name`;
+  return (
+    <DialogForm
+      title={card ? "Renomear cartão" : "Novo cartão"}
+      action={saveCardAction}
+      validate={validateCard}
+      submitLabel="Salvar cartão"
+      trigger={(open) =>
+        card ? (
+          <Button variant="edit" size="icon-sm" aria-label={`Renomear ${card.name}`} onClick={open}>
+            <Pencil className="size-4" />
+          </Button>
+        ) : (
+          <Button onClick={open}>
+            <Plus className="size-4" /> Novo cartão
+          </Button>
+        )
+      }
+    >
+      {card ? <input type="hidden" name="cardId" value={card.id} /> : null}
+      <Field id={id} label="Nome do cartão" hint="Só um apelido, como “Nubank PJ”. Não informe o número do cartão.">
+        <Input id={id} name="name" defaultValue={card?.name ?? ""} autoComplete="off" autoFocus />
+      </Field>
+    </DialogForm>
+  );
+}
+
+export function DeleteCardButton({ card }: { card: PaymentCard }) {
+  return (
+    <DialogForm
+      title="Excluir cartão"
+      description={`Excluir ${card.name}? Os gastos já lançados continuam com o nome dele.`}
+      action={deleteCardAction}
+      submitLabel="Excluir"
+      variant="destructive"
+      trigger={(open) => (
+        <Button variant="destructive" size="icon-sm" aria-label={`Excluir ${card.name}`} onClick={open}>
+          <Trash2 className="size-4" />
+        </Button>
+      )}
+    >
+      <input type="hidden" name="cardId" value={card.id} />
     </DialogForm>
   );
 }

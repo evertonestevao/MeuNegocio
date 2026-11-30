@@ -2070,7 +2070,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "51afc397-01a4-58c5-aef9-b5b30448ed15",
-"payment_method": "transfer"
+"payment_method": "transfer",
+"card_id": null
 },
 {
 "id": "f4a5f84d-6d76-4c36-a0c8-e1544f8fcb9c",
@@ -2089,7 +2090,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "51afc397-01a4-58c5-aef9-b5b30448ed15",
-"payment_method": "transfer"
+"payment_method": "transfer",
+"card_id": null
 },
 {
 "id": "fa160792-41ff-4d99-b55e-cb513bc7958f",
@@ -2108,7 +2110,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": "bb59cd92-e495-4507-9952-e5d23daa0262",
 "supplier_id": "c509ace2-f7af-5147-92aa-9cb1d85f0fd9",
-"payment_method": "debit"
+"payment_method": "debit",
+"card_id": null
 },
 {
 "id": "497b4ad7-79df-49e9-bac9-650792906737",
@@ -2127,7 +2130,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": "852a9b43-de08-4f2d-9efc-e4739c411b7b",
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "pix"
+"payment_method": "pix",
+"card_id": null
 },
 {
 "id": "1e2b5125-8c6d-4ac4-b489-c83133c24301",
@@ -2146,7 +2150,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "credit"
+"payment_method": "credit",
+"card_id": "ca4d0000-0000-4000-8000-000000000001"
 },
 {
 "id": "18672d2a-d0a2-4aa5-a4df-f5dd2a5015fb",
@@ -2165,7 +2170,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "pix"
+"payment_method": "pix",
+"card_id": null
 },
 {
 "id": "3386bda2-5f08-46bc-bcec-31eeddc310ee",
@@ -2184,7 +2190,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "debit"
+"payment_method": "debit",
+"card_id": null
 },
 {
 "id": "0d021805-91be-4e3c-a849-8cc7e651239c",
@@ -2203,7 +2210,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "pix"
+"payment_method": "pix",
+"card_id": null
 },
 {
 "id": "56f6ca29-47e8-4c28-80e4-195d563b5c53",
@@ -2222,7 +2230,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "boleto"
+"payment_method": "boleto",
+"card_id": null
 },
 {
 "id": "0260454f-3c3f-42a5-a100-899def80bf6b",
@@ -2241,7 +2250,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "cash"
+"payment_method": "cash",
+"card_id": null
 },
 {
 "id": "85be17e0-7d63-44b4-9463-307e9ca2e621",
@@ -2260,7 +2270,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": "852a9b43-de08-4f2d-9efc-e4739c411b7b",
 "supplier_id": "5b8d8e1c-336a-549f-b07e-e820d139a693",
-"payment_method": "boleto"
+"payment_method": "boleto",
+"card_id": null
 },
 {
 "id": "c7c5c777-d237-4776-9554-b7b285018c45",
@@ -2279,7 +2290,8 @@
 "updated_at": "2026-10-31T22:00:27.675988+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": null
+"payment_method": null,
+"card_id": null
 },
 {
 "id": "d842bb0e-e145-47aa-b13e-cf7427e62b15",
@@ -2298,7 +2310,8 @@
 "updated_at": "2026-10-31T22:00:27.675988+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": null
+"payment_method": null,
+"card_id": null
 },
 {
 "id": "44051d86-94ca-4e6e-8899-42796f8287cd",
@@ -2317,7 +2330,8 @@
 "updated_at": "2026-10-31T22:00:44.401027+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": null
+"payment_method": null,
+"card_id": null
 },
 {
 "id": "1e0601ed-2f53-4d1e-b1b4-7f5524bdeea4",
@@ -2336,7 +2350,8 @@
 "updated_at": "2026-10-31T22:00:44.401027+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": null
+"payment_method": null,
+"card_id": null
 },
 {
 "id": "4406787c-2a7c-4b93-ad63-0013a9d2b973",
@@ -2355,7 +2370,8 @@
 "updated_at": "2026-10-31T22:00:44.401027+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": null
+"payment_method": null,
+"card_id": null
 },
 {
 "id": "c7e167d7-68c6-49a0-bd4f-438487762608",
@@ -2374,7 +2390,8 @@
 "updated_at": "2026-10-31T22:00:44.401027+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": null
+"payment_method": null,
+"card_id": null
 },
 {
 "id": "d3a1f0c2-7b44-4c1e-9a10-5e2c11a0b001",
@@ -2393,7 +2410,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "5b8d8e1c-336a-549f-b07e-e820d139a693",
-"payment_method": "credit"
+"payment_method": "credit",
+"card_id": "ca4d0000-0000-4000-8000-000000000002"
 },
 {
 "id": "d3a1f0c2-7b44-4c1e-9a10-5e2c11a0b002",
@@ -2412,7 +2430,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": "750b5b51-1983-5103-b321-5af402f3343e",
-"payment_method": "boleto"
+"payment_method": "boleto",
+"card_id": null
 },
 {
 "id": "d3a1f0c2-7b44-4c1e-9a10-5e2c11a0b003",
@@ -2431,7 +2450,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": null,
 "supplier_id": null,
-"payment_method": "boleto"
+"payment_method": "boleto",
+"card_id": null
 },
 {
 "id": "d3a1c0e2-5b7f-4c1e-9a10-000000000101",
@@ -2450,7 +2470,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": "852a9b43-de08-4f2d-9efc-e4739c411b7b",
 "supplier_id": null,
-"payment_method": "pix"
+"payment_method": "pix",
+"card_id": null
 },
 {
 "id": "d3a1c0e2-5b7f-4c1e-9a10-000000000102",
@@ -2469,7 +2490,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": "852a9b43-de08-4f2d-9efc-e4739c411b7b",
 "supplier_id": "5b8d8e1c-336a-549f-b07e-e820d139a693",
-"payment_method": "pix"
+"payment_method": "pix",
+"card_id": null
 },
 {
 "id": "d3a1c0e2-5b7f-4c1e-9a10-000000000103",
@@ -2488,7 +2510,8 @@
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "quote_id": "852a9b43-de08-4f2d-9efc-e4739c411b7b",
 "supplier_id": "c509ace2-f7af-5147-92aa-9cb1d85f0fd9",
-"payment_method": "debit"
+"payment_method": "debit",
+"card_id": null
 }
 ],
 "subscriptions": [
@@ -3150,6 +3173,24 @@
 "due_date": "2026-10-18",
 "amount_cents": 41000,
 "paid_on": null,
+"deleted_at": null,
+"created_at": "2026-10-31T20:46:51.25499+00:00",
+"updated_at": "2026-10-31T20:46:51.25499+00:00"
+}
+],
+"payment_cards": [
+{
+"id": "ca4d0000-0000-4000-8000-000000000001",
+"company_id": "cb37c235-0282-49ad-89d8-200b02325dc0",
+"name": "Cartão da oficina",
+"deleted_at": null,
+"created_at": "2026-10-31T20:46:51.25499+00:00",
+"updated_at": "2026-10-31T20:46:51.25499+00:00"
+},
+{
+"id": "ca4d0000-0000-4000-8000-000000000002",
+"company_id": "cb37c235-0282-49ad-89d8-200b02325dc0",
+"name": "Cartão do escritório",
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00"

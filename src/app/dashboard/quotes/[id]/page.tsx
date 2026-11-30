@@ -76,12 +76,13 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     ? await (async () => {
         const costService = await getServiceCostService();
         const expenseService = await getExpenseService();
-        const [cost, categories, employees, quoteOptions, suppliers] = await Promise.all([
+        const [cost, categories, employees, quoteOptions, suppliers, cards] = await Promise.all([
           costService.getForQuote(actor, { id: quote.id, totalCents: quote.total_cents, plannedCostCents: plannedCostCents(items, catalog) }, targetMarginPercent),
           expenseService.listCategories(actor),
           (await getEmployeeService()).list(actor, today),
           costService.listQuoteOptions(actor),
           expenseService.listSuppliers(actor),
+          expenseService.listCards(actor),
         ]);
         return {
           cost,
@@ -90,6 +91,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             employees: employees.map(({ id: employeeId, name, active: isActive }) => ({ id: employeeId, name, active: isActive })),
             quotes: quoteOptions,
             suppliers: suppliers.map(({ id: supplierId, name }) => ({ id: supplierId, name })),
+            cards,
             today,
           },
         };

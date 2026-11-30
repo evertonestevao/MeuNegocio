@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ExpenseInput, ExpenseTemplateInput } from "@/features/expenses/schemas";
 import { AppError } from "@/lib/errors";
 import type { ExpenseRepository } from "@/services/expenseService";
-import type { Expense, ExpenseCategory, ExpenseInstallment, ExpenseKind, ExpenseTemplate, PayableItem, PaymentMethod, Supplier, SupplierSpend } from "@/types/finance";
+import type { Expense, ExpenseCategory, ExpenseInstallment, ExpenseKind, ExpenseTemplate, PayableItem, PaymentCard, PaymentMethod, Supplier, SupplierSpend } from "@/types/finance";
 
 function fail(error: { code?: string; message?: string } | null): never {
   if (error?.code === "P0001") throw new AppError("conflict", error.message ?? "Operação recusada", error);
@@ -23,6 +23,7 @@ function expenseFields(input: ExpenseInput) {
     quote_id: input.quoteId ?? "",
     supplier_id: input.supplierId ?? "",
     payment_method: input.paymentMethod ?? "",
+    card_id: input.paymentMethod === "credit" ? (input.cardId ?? "") : "",
   };
 }
 
@@ -80,11 +81,11 @@ function templateColumns(input: ExpenseTemplateInput) {
 }
 
 type Related<T> = T | T[] | null;
-type WithCategory<T> = T & { category: { name: string } | null; quote?: Related<{ number: number; title: string | null; client: Related<{ name: string }> }>; supplier_ref?: Related<{ name: string }> };
+type WithCategory<T> = T & { category: { name: string } | null; quote?: Related<{ number: number; title: string | null; client: Related<{ name: string }> }>; supplier_ref?: Related<{ name: string }>; card?: Related<{ name: string }> };
 
 const one = <T,>(value: Related<T> | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
 
-function flatten<T extends object>({ category, quote, supplier_ref, installments, ...row }: WithCategory<T> & { installments?: InstallmentRow[] | null }) {
+function flatten<T extends object>({ category, quote, supplier_ref, card, installments, ...row }: WithCategory<T> & { installments?: InstallmentRow[] | null }) {
   return {
     ...row,
     ...(installments === undefined ? {} : { installments: liveInstallments(installments) }),
@@ -97,6 +98,7 @@ function flatten<T extends object>({ category, quote, supplier_ref, installments
           quote_client: one(one(quote)?.client)?.name ?? null,
         }),
     ...(supplier_ref === undefined ? {} : { supplier: one(supplier_ref)?.name ?? null }),
+    ...(card === undefined ? {} : { card_name: one(card)?.name ?? null }),
   };
 }
 
@@ -112,7 +114,7 @@ export function createSupabaseExpenseRepository(client: SupabaseClient): Expense
   }
 
   const EXPENSE_SELECT =
-    `id, description, category_id, amount_cents, expense_date, kind, employee_id, template_id, notes, quote_id, supplier_id, payment_method, category:expense_categories(name), quote:quotes(number, title, client:clients(name)), supplier_ref:suppliers(name), ${INSTALLMENTS_EMBED}`;
+    `id, description, category_id, amount_cents, expense_date, kind, employee_id, template_id, notes, quote_id, supplier_id, payment_method, card_id, card:payment_cards(name), category:expense_categories(name), quote:quotes(number, title, client:clients(name)), supplier_ref:suppliers(name), ${INSTALLMENTS_EMBED}`;
 
   return {
     async list(companyId, from, to) {
@@ -302,6 +304,26 @@ export function createSupabaseExpenseRepository(client: SupabaseClient): Expense
       if (error) fail(error);
       return ((data ?? []) as unknown as WithCategory<Omit<Expense, "category_name">>[]).map((row) => flatten(row) as Expense);
     },
+
+    async listCards(companyId) {
+      const { data, error } = await client.from("payment_cards").select("id, name").eq("company_id", companyId).is("deleted_at", null).order("name");
+      if (error) fail(error);
+      return (data ?? []) as PaymentCard[];
+    },
+
+    async insertCard(companyId, name) {
+      const { error } = await client.from("payment_cards").insert({ company_id: companyId, name });
+      if (error?.code === "23505") throw new AppError("conflict", "Já existe um cartão com esse nome.", error);
+      if (error) fail(error);
+    },
+
+    async renameCard(companyId, cardId, name) {
+      const { error } = await client.from("payment_cards").update({ name }).eq("company_id", companyId).eq("id", cardId).is("deleted_at", null);
+      if (error?.code === "23505") throw new AppError("conflict", "Já existe um cartão com esse nome.", error);
+      if (error) fail(error);
+    },
+
+    softDeleteCard: (companyId, cardId) => softDelete("payment_cards", companyId, cardId),
 
     async listCategories(companyId) {
       const { data, error } = await client

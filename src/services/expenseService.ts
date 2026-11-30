@@ -2,7 +2,7 @@ import { supplierSearchKey, type ExpenseInput, type ExpenseTemplateInput, type S
 import { AppError } from "@/lib/errors";
 import { buildPayableInstallments, installmentsLocked, type PlannedInstallment } from "@/lib/payables";
 import type { ActorContext } from "@/server/actor";
-import type { Expense, ExpenseCategory, ExpenseTemplate, PayableItem, Supplier, SupplierSpend } from "@/types/finance";
+import type { Expense, ExpenseCategory, ExpenseTemplate, PayableItem, PaymentCard, Supplier, SupplierSpend } from "@/types/finance";
 import { permissionService } from "./permissionService";
 
 /** Gastos, recorrências e categorias. Só o proprietário e o administrador. */
@@ -39,6 +39,11 @@ export interface ExpenseRepository {
   listSupplierSpend(companyId: string, from: string | null): Promise<SupplierSpend[]>;
   /** Todas as compras (gastos) ligadas a um fornecedor, da mais recente para a mais antiga. */
   listBySupplier(companyId: string, supplierId: string): Promise<Expense[]>;
+
+  listCards(companyId: string): Promise<PaymentCard[]>;
+  insertCard(companyId: string, name: string): Promise<void>;
+  renameCard(companyId: string, cardId: string, name: string): Promise<void>;
+  softDeleteCard(companyId: string, cardId: string): Promise<void>;
 
   listCategories(companyId: string): Promise<ExpenseCategory[]>;
   insertCategory(companyId: string, name: string): Promise<void>;
@@ -303,6 +308,23 @@ export function createExpenseService(repo: ExpenseRepository) {
     async removeTemplate(actor: ActorContext, templateId: string) {
       requireAccess(actor);
       await repo.softDeleteTemplate(actor.companyId, templateId);
+    },
+
+    async listCards(actor: ActorContext) {
+      requireAccess(actor);
+      return repo.listCards(actor.companyId);
+    },
+
+    async saveCard(actor: ActorContext, cardId: string | null, name: string) {
+      requireAccess(actor);
+      if (cardId) await repo.renameCard(actor.companyId, cardId, name);
+      else await repo.insertCard(actor.companyId, name);
+    },
+
+    /** Os gastos já lançados continuam com o nome do cartão. */
+    async removeCard(actor: ActorContext, cardId: string) {
+      requireAccess(actor);
+      await repo.softDeleteCard(actor.companyId, cardId);
     },
 
     async listSuppliers(actor: ActorContext) {

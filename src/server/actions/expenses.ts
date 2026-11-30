@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { categoryNameSchema, parseExpenseForm, parseExpenseTemplateForm, parseSupplierForm } from "@/features/expenses/schemas";
+import { cardNameSchema, categoryNameSchema, parseExpenseForm, parseExpenseTemplateForm, parseSupplierForm } from "@/features/expenses/schemas";
 import { todayInTimezone } from "@/lib/dates";
 import { AppError } from "@/lib/errors";
 import { getActor } from "@/server/actor";
@@ -210,6 +210,33 @@ export async function deleteExpenseCategoryAction(_prev: ActionState | undefined
     await recordAudit({ companyId: actor.companyId, action: "expense_category.deleted", entityType: "expense_category", entityId: categoryId });
     refresh();
     return { success: "Categoria excluída" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+export async function saveCardAction(_prev: ActionState | undefined, formData: FormData): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const name = cardNameSchema.parse(formData.get("name") ?? "");
+    const cardId = formData.get("cardId") ? uuid(formData.get("cardId"), "Cartão inválido") : null;
+    await (await getExpenseService()).saveCard(actor, cardId, name);
+    await recordAudit({ companyId: actor.companyId, action: cardId ? "payment_card.updated" : "payment_card.created", entityType: "payment_card", entityId: cardId ?? undefined });
+    refresh();
+    return { success: "Cartão salvo" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+export async function deleteCardAction(_prev: ActionState | undefined, formData: FormData): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const cardId = uuid(formData.get("cardId"), "Cartão inválido");
+    await (await getExpenseService()).removeCard(actor, cardId);
+    await recordAudit({ companyId: actor.companyId, action: "payment_card.deleted", entityType: "payment_card", entityId: cardId });
+    refresh();
+    return { success: "Cartão excluído" };
   } catch (err) {
     return handleError(err);
   }

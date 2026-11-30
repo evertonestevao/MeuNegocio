@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight, Repeat, Tag, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard, Repeat, Tag, Wallet } from "lucide-react";
 import { ActionButton } from "@/components/action-button";
 import { InfoHint } from "@/components/info-hint";
 import { EmptyState } from "@/components/empty-state";
@@ -9,7 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  CardFormButton,
   CategoryFormButton,
+  DeleteCardButton,
   DeleteCategoryButton,
   DeleteExpenseButton,
   DeleteTemplateButton,
@@ -22,6 +24,7 @@ import {
 } from "@/features/expenses/components/expense-forms";
 import { EXPENSE_KIND_LABEL, PAYMENT_METHOD_LABEL } from "@/features/expenses/schemas";
 import { SupplierPanel } from "@/features/expenses/components/supplier-panel";
+import { ReportButton } from "@/features/reports/components/report-button";
 import { PayableList } from "@/features/expenses/components/payable-list";
 import { addMonths, formatLongDay, formatMonth, isValidDate, monthGrid } from "@/lib/calendar";
 import { addDays, formatDate, todayInTimezone } from "@/lib/dates";
@@ -71,6 +74,7 @@ function ExpenseList({ items, options }: { items: Expense[]; options: ExpenseFor
                 EXPENSE_KIND_LABEL[expense.kind],
                 expense.supplier,
                 expense.payment_method ? PAYMENT_METHOD_LABEL[expense.payment_method] : null,
+                expense.card_name,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -111,7 +115,7 @@ export default async function ExpensesPage({
   const month = isValidDate(`${params.m}-01`) ? `${params.m}-01` : `${today.slice(0, 7)}-01`;
   const lastDay = addDays(addMonths(month, 1), -1);
   const tab =
-    params.tab === "payables" || params.tab === "recurring" || params.tab === "categories" || params.tab === "suppliers" ? params.tab : "entries";
+    params.tab === "payables" || params.tab === "recurring" || params.tab === "categories" || params.tab === "suppliers" || params.tab === "cards" ? params.tab : "entries";
   // Contas a pagar: as que faltam pagar ou as pagas no mês.
   const paidView = tab === "payables" && params.s === "paid";
   // Período das contas por fornecedor: últimos 3 meses, 12 meses ou tudo.
@@ -120,7 +124,7 @@ export default async function ExpensesPage({
   const view = params.view === "list" ? "list" : "calendar";
 
   const service = await getExpenseService();
-  const [expenses, templates, categories, employees, quoteOptions, suppliers, supplierStats, payables, paidPayables] = await Promise.all([
+  const [expenses, templates, categories, employees, quoteOptions, suppliers, supplierStats, payables, paidPayables, cards] = await Promise.all([
     service.list(actor, month, lastDay),
     service.listTemplates(actor),
     service.listCategories(actor),
@@ -130,6 +134,7 @@ export default async function ExpensesPage({
     tab === "suppliers" ? service.supplierStats(actor, periodStart) : Promise.resolve(null),
     service.listPayables(actor),
     paidView ? service.listPaid(actor, month, lastDay) : Promise.resolve([]),
+    service.listCards(actor),
   ]);
   const payableTotals = summarizePayables(payables, today);
   const paidTotal = paidPayables.reduce((sum, item) => sum + item.amount_cents, 0);
@@ -138,6 +143,7 @@ export default async function ExpensesPage({
     employees: employees.map(({ id, name, active: isActive }) => ({ id, name, active: isActive })),
     quotes: quoteOptions,
     suppliers: suppliers.map(({ id, name }) => ({ id, name })),
+    cards,
     today,
   };
   const total = expenses.reduce((sum, expense) => sum + expense.amount_cents, 0);
@@ -168,11 +174,15 @@ export default async function ExpensesPage({
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Gastos</h1>
           <p className="text-sm text-muted-foreground">Despesas fixas, pontuais e de funcionários, e o que falta pagar.</p>
         </div>
+        <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
+        <ReportButton companyName={active.name} cards={cards} today={today} />
         {tab === "entries" ? <NewExpenseButton options={options} defaultDate={selected ?? defaultDate} /> : null}
         {tab === "payables" ? <NewExpenseButton options={options} defaultDate={today} /> : null}
         {tab === "recurring" ? <NewTemplateButton options={options} defaultStart={`${today.slice(0, 7)}-01`} /> : null}
         {tab === "categories" ? <CategoryFormButton /> : null}
         {tab === "suppliers" ? <SupplierFormButton /> : null}
+        {tab === "cards" ? <CardFormButton /> : null}
+        </div>
       </div>
 
       <nav className="flex flex-wrap gap-2" aria-label="Seção de gastos">
@@ -195,6 +205,9 @@ export default async function ExpensesPage({
         </Link>
         <Link scroll={false} href={href({ tab: "suppliers" })} className={toggle(tab === "suppliers")}>
           Fornecedores
+        </Link>
+        <Link scroll={false} href={href({ tab: "cards" })} className={toggle(tab === "cards")}>
+          Cartões
         </Link>
       </nav>
 
@@ -418,6 +431,27 @@ export default async function ExpensesPage({
                     <div className="flex">
                       <CategoryFormButton category={category} />
                       {category.system_key ? null : <DeleteCategoryButton category={category} />}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )
+      ) : null}
+      {tab === "cards" ? (
+        cards.length === 0 ? (
+          <EmptyState icon={CreditCard} title="Nenhum cartão" description="Cadastre o apelido de cada cartão da empresa para separar os gastos no relatório." />
+        ) : (
+          <Card>
+            <CardContent>
+              <ul className="flex flex-col divide-y">
+                {cards.map((card) => (
+                  <li key={card.id} className="flex items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0">
+                    <span>{card.name}</span>
+                    <div className="flex">
+                      <CardFormButton card={card} />
+                      <DeleteCardButton card={card} />
                     </div>
                   </li>
                 ))}

@@ -94,18 +94,19 @@ export function createSupabaseServiceCostRepository(client: SupabaseClient): Ser
     async listExpenses(companyId, quoteIds) {
       const { data, error } = await client
         .from("expenses")
-        .select(`id, description, category_id, amount_cents, expense_date, kind, employee_id, template_id, notes, quote_id, supplier_id, payment_method, category:expense_categories(name), supplier_ref:suppliers(name), ${INSTALLMENTS_EMBED}`)
+        .select(`id, description, category_id, amount_cents, expense_date, kind, employee_id, template_id, notes, quote_id, supplier_id, payment_method, card_id, card:payment_cards(name), category:expense_categories(name), supplier_ref:suppliers(name), ${INSTALLMENTS_EMBED}`)
         .eq("company_id", companyId)
         .in("quote_id", quoteIds)
         .is("deleted_at", null)
         .order("expense_date", { ascending: false });
       if (error) fail(error);
       type Supplier = { name: string } | { name: string }[] | null;
-      type Row = Omit<Expense, "category_name" | "installments"> & { category: { name: string } | null; supplier_ref: Supplier; installments: InstallmentRow[] | null };
-      return ((data ?? []) as unknown as Row[]).map(({ category, supplier_ref, installments, ...row }) => ({
+      type Row = Omit<Expense, "category_name" | "installments"> & { category: { name: string } | null; supplier_ref: Supplier; card: { name: string } | null; installments: InstallmentRow[] | null };
+      return ((data ?? []) as unknown as Row[]).map(({ category, supplier_ref, card, installments, ...row }) => ({
         ...row,
         installments: liveInstallments(installments),
         category_name: category?.name ?? "",
+        card_name: card?.name ?? null,
         supplier: (Array.isArray(supplier_ref) ? supplier_ref[0] : supplier_ref)?.name ?? null,
       }));
     },

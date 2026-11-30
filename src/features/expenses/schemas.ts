@@ -36,6 +36,8 @@ export const expenseSchema = z.object({
     .union([z.enum(["pix", "cash", "debit", "credit", "boleto", "transfer", "other"]), z.literal("")])
     .default("")
     .transform((value) => (value || null) as PaymentMethod | null),
+  /** Cartão usado; só vale no crédito. */
+  cardId: optionalUuid.default(""),
 });
 
 /**
@@ -94,6 +96,7 @@ function parseExpenseFields(formData: FormData): z.output<typeof expenseSchema> 
     supplierId: text(formData, "supplierId"),
     supplierName: text(formData, "supplierName"),
     paymentMethod: text(formData, "paymentMethod"),
+    cardId: text(formData, "cardId"),
   });
 }
 
@@ -216,6 +219,14 @@ export function parseSupplierPurchaseFilters(params: { q?: string; min?: string;
     sort: params.sort ?? "recent",
   });
 }
+
+/** Apelido do cartão. Uma sequência de 8 ou mais números parece o número do cartão, que não guardamos. */
+export const cardNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Informe um nome para o cartão.")
+  .max(60, "Use até 60 caracteres.")
+  .refine((value) => value.replace(/\D/g, "").length < 8, "Use só um apelido, como “Nubank PJ”. Não informe o número do cartão.");
 
 export const categoryNameSchema = z.string().trim().min(2, "Informe o nome da categoria.").max(80, "Use até 80 caracteres.");
 

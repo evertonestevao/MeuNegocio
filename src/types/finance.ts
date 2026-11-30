@@ -91,6 +91,9 @@ export interface Expense {
   /** Nome do fornecedor cadastrado, para exibir. */
   supplier?: string | null;
   payment_method?: PaymentMethod | null;
+  /** Cartão usado, quando a forma é crédito. */
+  card_id?: string | null;
+  card_name?: string | null;
   /** Parcelas a pagar ou pagas (contas a pagar), em ordem. */
   installments?: ExpenseInstallment[];
 }
@@ -117,6 +120,12 @@ export interface PayableItem extends ExpenseInstallment {
 }
 
 export type PaymentMethod = "pix" | "cash" | "debit" | "credit" | "boleto" | "transfer" | "other";
+
+/** Cartão da empresa: só o apelido, nunca o número. */
+export interface PaymentCard {
+  id: string;
+  name: string;
+}
 
 export interface Supplier {
   id: string;

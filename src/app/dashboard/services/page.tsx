@@ -38,12 +38,14 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           (await getEmployeeService()).list(actor, today),
           service.listQuoteOptions(actor),
           (await getExpenseService()).listSuppliers(actor),
+          (await getExpenseService()).listCards(actor),
         ]).then(
-          ([categories, employees, quotes, suppliers]) => ({
+          ([categories, employees, quotes, suppliers, cards]) => ({
             categories,
             employees: employees.map(({ id, name, active: isActive }) => ({ id, name, active: isActive })),
             quotes,
             suppliers: suppliers.map(({ id, name }) => ({ id, name })),
+            cards,
             today,
           }),
         )

@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-11-28 (webhook ignora aviso com referência de empresa ou plano mal formada, sem pausar a fila)
+**Última atualização:** 2026-11-30 (relatório financeiro em PDF ou Excel e cadastro de cartões)
 
 ## Sumário
 
@@ -594,7 +594,7 @@ Código: `src/services/hoursService.ts`, `src/lib/hoursCalc.ts`, `src/server/act
 
 ## 23. Gastos
 
-Tela em `/dashboard/expenses`, só para owner e admin, com Lançamentos (calendário ou lista), A pagar, Recorrentes, Categorias e Fornecedores.
+Tela em `/dashboard/expenses`, só para owner e admin, com Lançamentos (calendário ou lista), A pagar, Recorrentes, Categorias, Fornecedores e Cartões.
 
 | Função | Regras |
 |---|---|
@@ -605,6 +605,8 @@ Tela em `/dashboard/expenses`, só para owner e admin, com Lançamentos (calend�
 | **Fornecedor no lançamento** | Ao digitar, lista os fornecedores cadastrados (sem diferença de acento ou maiúscula). Nome novo vira cadastro ao salvar o gasto, sem duplicar um que já existe. |
 | **Fornecedores** (aba) | Nome, CNPJ ou CPF, telefone e observações. Mostra, em 3 meses, 12 meses ou tudo, quanto foi para cada fornecedor, número de compras, última compra e categorias principais, e "De quem mais compramos": os 3 fornecedores que mais receberam em cada categoria. Excluir mantém o nome nos gastos já lançados. |
 | **Ficha do fornecedor** | Em `/dashboard/expenses/suppliers/[id]` (toque no nome do fornecedor na aba). Mostra o cadastro, a visão geral (total comprado, ticket médio, faixa de preço entre a menor e a maior compra, última compra e desde quando) e o histórico de compras, filtrável por descrição (sem diferença de acento ou maiúscula) e por faixa de preço, com ordenação por mais recentes ou maior valor. Só leitura; editar o cadastro abre o mesmo formulário da aba. |
+| **Cartões** (aba) | Cadastro só com o apelido de cada cartão da empresa ("Nubank PJ"); número de cartão é recusado na tela, no servidor e no banco. No gasto com forma "Cartão de crédito", um campo diz qual cartão foi usado (com um cartão só cadastrado, ele já vem escolhido no gasto novo). Excluir o cartão mantém o nome nos gastos já lançados. Só owner e admin; entra na auditoria. |
+| **Relatório** (botão em Gastos e no Financeiro) | Abre as escolhas e baixa o arquivo, em **PDF ou Excel** (chave de escolha). **Extrato:** entradas pela data do recebimento e saídas pela data do pagamento, com filtro de entradas, saídas e forma de pagamento, e os totais. **Cartões:** gastos no crédito pelo **vencimento da fatura**, pagos ou a pagar, de um ou mais cartões (e os sem cartão informado), com total por cartão e geral. Período livre de até 1 ano, com atalhos (este mês, mês passado, esta semana, semana passada; a semana vai de segunda a domingo). No Excel, valores e datas são números e datas de verdade e os totais são fórmulas, para ajustar na planilha. Mostra só o que foi lançado no sistema: não substitui o extrato do banco. Só owner e admin; funciona na demonstração. |
 | **Recorrências** | Valor, categoria, dia de 1 a 28, início, fim opcional, ativa e funcionário opcional. Com funcionário, gera folha. |
 | **Geração mensal** | Um lançamento por mês para cada recorrência, por job idempotente, respeitando início e fim e sem gerar mês futuro. O job roda todo dia, por causa do fuso de cada empresa, e o botão "Gerar recorrentes do mês" faz o mesmo na hora. Excluir o lançamento de um mês não o faz voltar. |
 | **Editar um lançamento gerado** | Muda só aquele mês. Editar a recorrência vale para os próximos. |

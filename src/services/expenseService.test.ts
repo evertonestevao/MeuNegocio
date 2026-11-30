@@ -45,6 +45,10 @@ function makeRepo() {
     insertSupplier: vi.fn(async () => "s-new"),
     updateSupplier: vi.fn(async () => undefined),
     softDeleteSupplier: vi.fn(async () => undefined),
+    listCards: vi.fn(async () => []),
+    insertCard: vi.fn(async () => undefined),
+    renameCard: vi.fn(async () => undefined),
+    softDeleteCard: vi.fn(async () => undefined),
     listSupplierSpend: vi.fn(async (): Promise<SupplierSpend[]> => []),
     listBySupplier: vi.fn(async (): Promise<Expense[]> => []),
   } satisfies ExpenseRepository;
