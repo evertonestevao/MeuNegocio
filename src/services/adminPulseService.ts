@@ -1,0 +1,91 @@
+import { addMonths, formatMonth } from "@/lib/calendar";
+import { addDays, todayInTimezone } from "@/lib/dates";
+import type { Subscription } from "@/types/database";
+import type { PulseCompany, PulseSubscription } from "@/types/adminPulse";
+import { hasPlanAccess } from "./billingService";
+
+/** Parte visual da Visão geral do super admin: crescimento, situação da base e próximas datas. */
+
+export interface AdminPulseRepository {
+  listCompanies(): Promise<PulseCompany[]>;
+  listSubscriptions(): Promise<PulseSubscription[]>;
+}
+
+const TIMEZONE = "America/Sao_Paulo";
+const MONTHS = 6;
+const UPCOMING_DAYS = 30;
+const UPCOMING_LIMIT = 5;
+
+export type BaseSituation = "paying" | "trialing" | "pastDue" | "courtesy" | "none";
+
+const SITUATIONS: { key: BaseSituation; label: string }[] = [
+  { key: "paying", label: "Assinando" },
+  { key: "trialing", label: "Em teste" },
+  { key: "pastDue", label: "Em atraso" },
+  { key: "courtesy", label: "Sem cobrança" },
+  { key: "none", label: "Sem plano" },
+];
+
+export interface UpcomingDate {
+  companyId: string;
+  companyName: string;
+  date: string;
+  daysLeft: number;
+  kind: "trial" | "charge" | "end";
+}
+
+export interface AdminPulse {
+  growth: { month: string; companies: number }[];
+  base: { key: BaseSituation; label: string; count: number; percent: number }[];
+  total: number;
+  upcoming: UpcomingDate[];
+}
+
+export function situationOf(subscription: PulseSubscription | undefined, now: Date): BaseSituation {
+  if (!subscription || !hasPlanAccess(subscription as Subscription, now)) return "none";
+  if (subscription.status === "trialing") return "trialing";
+  if (subscription.status === "past_due") return "pastDue";
+  return subscription.gateway_provider ? "paying" : "courtesy";
+}
+
+export function buildPulse(companies: PulseCompany[], subscriptions: PulseSubscription[], now: Date): AdminPulse {
+  const today = todayInTimezone(TIMEZONE, now);
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const monthOf = (timestamp: string) => todayInTimezone(TIMEZONE, new Date(timestamp)).slice(0, 7);
+  const growth = Array.from({ length: MONTHS }, (_, index) => {
+    const month = addMonths(thisMonth, index - MONTHS + 1);
+    return { month: formatMonth(month).slice(0, 3), companies: companies.filter((company) => monthOf(company.created_at) === month.slice(0, 7)).length };
+  });
+
+  const byCompany = new Map(subscriptions.map((subscription) => [subscription.company_id, subscription]));
+  const situations = companies.map((company) => situationOf(byCompany.get(company.id), now));
+  const base = SITUATIONS.map(({ key, label }) => {
+    const count = situations.filter((situation) => situation === key).length;
+    return { key, label, count, percent: companies.length > 0 ? Math.round((count / companies.length) * 100) : 0 };
+  });
+
+  const limit = addDays(today, UPCOMING_DAYS);
+  const upcoming = companies
+    .flatMap((company): UpcomingDate[] => {
+      const subscription = byCompany.get(company.id);
+      if (!subscription?.current_period_end || !["trialing", "active"].includes(subscription.status)) return [];
+      // O gateway grava a data civil perto da meia-noite UTC: a data é a do próprio texto.
+      const date = subscription.current_period_end.slice(0, 10);
+      if (date < today || date > limit) return [];
+      const kind = subscription.status === "trialing" ? "trial" : subscription.cancel_at_period_end || !subscription.renews ? "end" : "charge";
+      return [{ companyId: company.id, companyName: company.name, date, daysLeft: Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000), kind }];
+    })
+    .toSorted((a, b) => a.date.localeCompare(b.date) || a.companyName.localeCompare(b.companyName, "pt-BR"))
+    .slice(0, UPCOMING_LIMIT);
+
+  return { growth, base, total: companies.length, upcoming };
+}
+
+export function createAdminPulseService(repo: AdminPulseRepository) {
+  return {
+    async get(now: Date = new Date()): Promise<AdminPulse> {
+      const [companies, subscriptions] = await Promise.all([repo.listCompanies(), repo.listSubscriptions()]);
+      return buildPulse(companies, subscriptions, now);
+    },
+  };
+}
