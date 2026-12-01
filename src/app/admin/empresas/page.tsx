@@ -51,7 +51,7 @@ async function companiesForFilter(filter: CompanyFilter | null): Promise<Map<str
 async function planLabels(companyIds: string[]): Promise<Map<string, string>> {
   const { data, error } = await getSupabaseAdminClient()
     .from("subscriptions")
-    .select("company_id, status, current_period_end, cancel_at_period_end, renews, gateway_provider, plan:plans(name)")
+    .select("company_id, status, current_period_end, cancel_at_period_end, renews, gateway_provider, plan:plans!plan_id(name)")
     .is("deleted_at", null)
     .in("company_id", companyIds);
   if (error) throw new AppError("internal_error", "Falha ao carregar os planos das empresas", error);
