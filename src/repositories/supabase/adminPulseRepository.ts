@@ -17,7 +17,7 @@ export function createSupabaseAdminPulseRepository(admin: SupabaseClient): Admin
     }
   }
   return {
-    listCompanies: () => readAll<PulseCompany>("companies", "id, name, created_at"),
-    listSubscriptions: () => readAll<PulseSubscription>("subscriptions", "company_id, status, current_period_end, cancel_at_period_end, renews, gateway_provider"),
+    listCompanies: () => readAll<PulseCompany>("companies", "id, name, created_at, suspended_at"),
+    listSubscriptions: () => readAll<PulseSubscription>("subscriptions", "company_id, status, current_period_end, cancel_at_period_end, renews, gateway_provider, plan:plans!plan_id(name)"),
   };
 }

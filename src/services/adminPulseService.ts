@@ -94,11 +94,72 @@ export function buildPulse(companies: PulseCompany[], subscriptions: PulseSubscr
   return { growth, base, total: companies.length, upcoming };
 }
 
+/** Filtros da lista de empresas. Os três últimos também são os cartões de "Precisa da sua atenção". */
+export const COMPANY_FILTERS = {
+  pagantes: "Pagantes",
+  "em-teste": "Em teste",
+  cortesia: "Cortesia",
+  "em-atraso": "Cobranças em atraso",
+  "sem-plano": "Sem plano",
+  "testes-terminando": "Testes que terminam em até 7 dias",
+  suspensas: "Empresas suspensas",
+} as const;
+export type CompanyFilter = keyof typeof COMPANY_FILTERS;
+
+export function parseCompanyFilter(value: string | undefined): CompanyFilter | null {
+  return value && Object.hasOwn(COMPANY_FILTERS, value) ? (value as CompanyFilter) : null;
+}
+
+export interface CompanyListItem extends PulseCompany {
+  situation: BaseSituation;
+  planLabel: string;
+  canceled: boolean;
+  /** Fim do teste, só para quem está em teste. */
+  trialEndsAt: string | null;
+}
+
+const FILTER_SITUATION: Partial<Record<CompanyFilter, BaseSituation>> = { pagantes: "paying", "em-teste": "trialing", cortesia: "courtesy", "em-atraso": "pastDue", "sem-plano": "none" };
+const WEEK_MS = 7 * 86_400_000;
+
+function matches(item: CompanyListItem, filter: CompanyFilter, now: Date): boolean {
+  if (filter === "suspensas") return item.suspended_at !== null;
+  if (filter === "testes-terminando") {
+    const end = item.trialEndsAt ? Date.parse(item.trialEndsAt) : NaN;
+    return end >= now.getTime() && end <= now.getTime() + WEEK_MS;
+  }
+  return item.situation === FILTER_SITUATION[filter];
+}
+
+/** Empresas do filtro, da mais nova para a mais antiga, e quantas há em cada filtro. */
+export function buildCompanyList(companies: PulseCompany[], subscriptions: PulseSubscription[], filter: CompanyFilter | null, now: Date) {
+  const byCompany = new Map(subscriptions.map((subscription) => [subscription.company_id, subscription]));
+  const all = companies
+    .map((company): CompanyListItem => {
+      const subscription = byCompany.get(company.id);
+      return {
+        ...company,
+        situation: situationOf(subscription, now),
+        planLabel: companyPlanLabel(subscription, subscription?.plan?.name, now),
+        canceled: subscription?.status === "canceled",
+        trialEndsAt: subscription?.status === "trialing" ? subscription.current_period_end : null,
+      };
+    })
+    .toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+  const counts = Object.fromEntries(
+    (Object.keys(COMPANY_FILTERS) as CompanyFilter[]).map((key) => [key, all.filter((item) => matches(item, key, now)).length]),
+  ) as Record<CompanyFilter, number>;
+  return { items: filter ? all.filter((item) => matches(item, filter, now)) : all, counts, total: all.length };
+}
+
 export function createAdminPulseService(repo: AdminPulseRepository) {
   return {
     async get(now: Date = new Date()): Promise<AdminPulse> {
       const [companies, subscriptions] = await Promise.all([repo.listCompanies(), repo.listSubscriptions()]);
       return buildPulse(companies, subscriptions, now);
+    },
+    async listCompanies(filter: CompanyFilter | null, now: Date = new Date()) {
+      const [companies, subscriptions] = await Promise.all([repo.listCompanies(), repo.listSubscriptions()]);
+      return buildCompanyList(companies, subscriptions, filter, now);
     },
   };
 }

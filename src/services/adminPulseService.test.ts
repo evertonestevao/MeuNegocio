@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PulseCompany, PulseSubscription } from "@/types/adminPulse";
-import { buildPulse, companyPlanLabel, situationOf } from "./adminPulseService";
+import { buildCompanyList, buildPulse, parseCompanyFilter, companyPlanLabel, situationOf } from "./adminPulseService";
 
 const NOW = new Date("2026-12-01T18:00:00Z");
-const company = (id: string, created_at = "2026-11-20T12:00:00Z"): PulseCompany => ({ id, name: `Empresa ${id}`, created_at });
+const company = (id: string, created_at = "2026-11-20T12:00:00Z"): PulseCompany => ({ id, name: `Empresa ${id}`, created_at, suspended_at: null });
 const sub = (company_id: string, changes: Partial<PulseSubscription> = {}): PulseSubscription => ({ company_id, status: "active", current_period_end: "2026-12-28T00:00:00Z", cancel_at_period_end: false, renews: true, gateway_provider: "asaas", ...changes });
 
 describe("situação da empresa", () => {
@@ -50,5 +50,30 @@ describe("etiqueta do plano", () => {
     expect(companyPlanLabel(sub("a", { gateway_provider: null, current_period_end: null }), "Cortesia", NOW)).toBe("Cortesia");
     expect(companyPlanLabel(undefined, undefined, NOW)).toBe("Sem plano");
     expect(companyPlanLabel(sub("a", { status: "canceled", current_period_end: "2026-11-01T00:00:00Z" }), "Mensal", NOW)).toBe("Sem plano");
+  });
+});
+
+describe("lista e filtros de empresas", () => {
+  const companies = ["a", "b", "c", "d", "e", "f"].map((id, index) => ({ ...company(id, `2026-11-0${index + 1}T12:00:00Z`), suspended_at: id === "f" ? "2026-11-20T00:00:00Z" : null }));
+  const subs = [sub("a", { plan: { name: "Mensal" } }), sub("b", { status: "trialing", current_period_end: "2026-12-03T03:00:00Z", plan: { name: "EverApps" } }), sub("c", { gateway_provider: null, current_period_end: null, plan: { name: "Cortesia" } }), sub("d", { status: "past_due" })];
+  const list = (filter: Parameters<typeof buildCompanyList>[2]) => buildCompanyList(companies, subs, filter, NOW);
+  const ids = (filter: Parameters<typeof buildCompanyList>[2]) => list(filter).items.map((item) => item.id);
+
+  it("cada filtro traz só as suas, e a contagem bate com a lista", () => {
+    expect(ids(null)).toEqual(["f", "e", "d", "c", "b", "a"]);
+    expect(ids("pagantes")).toEqual(["a"]);
+    expect(ids("em-teste")).toEqual(["b"]);
+    expect(ids("cortesia")).toEqual(["c"]);
+    expect(ids("em-atraso")).toEqual(["d"]);
+    expect(ids("sem-plano")).toEqual(["f", "e"]);
+    expect(ids("testes-terminando")).toEqual(["b"]);
+    expect(ids("suspensas")).toEqual(["f"]);
+    const { counts } = list(null);
+    for (const key of Object.keys(counts) as (keyof typeof counts)[]) expect(counts[key], key).toBe(ids(key).length);
+  });
+
+  it("filtro desconhecido na URL é ignorado", () => {
+    expect(parseCompanyFilter("pagantes")).toBe("pagantes");
+    for (const value of ["xyz", "toString", undefined]) expect(parseCompanyFilter(value)).toBeNull();
   });
 });
