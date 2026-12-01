@@ -48,6 +48,19 @@ export function situationOf(subscription: PulseSubscription | undefined, now: Da
   return subscription.gateway_provider ? "paying" : "courtesy";
 }
 
+export const NO_PLAN_LABEL = "Sem plano";
+
+/** Plano da empresa em uma etiqueta; a situação só aparece quando foge do normal. */
+export function companyPlanLabel(subscription: PulseSubscription | undefined, planName: string | undefined, now: Date): string {
+  const situation = situationOf(subscription, now);
+  if (situation === "none") return NO_PLAN_LABEL;
+  const name = planName ?? "Plano";
+  if (situation === "trialing") return `${name} · em teste`;
+  if (situation === "pastDue") return `${name} · em atraso`;
+  if (subscription?.status === "canceled") return `${name} · cancelado`;
+  return name;
+}
+
 export function buildPulse(companies: PulseCompany[], subscriptions: PulseSubscription[], now: Date): AdminPulse {
   const today = todayInTimezone(TIMEZONE, now);
   const thisMonth = `${today.slice(0, 7)}-01`;

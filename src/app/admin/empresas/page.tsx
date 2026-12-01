@@ -8,9 +8,12 @@ import { plansForSale } from "@/config/planFeatures";
 import { ProvisionCompanyForm } from "@/features/platform-companies/components/provision-company-form";
 import { CNPJ_RESULT_LABEL } from "@/features/platform-companies/labels";
 import { formatDate } from "@/lib/dates";
+import { AppError } from "@/lib/errors";
 import { getCompanyEvidenceReader } from "@/server/companyTrust";
 import { getPlanAdminService, getPlatformAdminId } from "@/server/plans";
 import { getSupabaseAdminClient } from "@/server/supabase-admin";
+import { NO_PLAN_LABEL, companyPlanLabel } from "@/services/adminPulseService";
+import type { PulseSubscription } from "@/types/adminPulse";
 
 export const metadata: Metadata = { title: "Empresas" };
 
@@ -44,6 +47,22 @@ async function companiesForFilter(filter: CompanyFilter | null): Promise<Map<str
   return new Map((data ?? []).map((row) => [row.company_id, row.current_period_end]));
 }
 
+/** Plano de cada empresa, com a situação quando não é a normal ("EverApps · em teste"). */
+async function planLabels(companyIds: string[]): Promise<Map<string, string>> {
+  const { data, error } = await getSupabaseAdminClient()
+    .from("subscriptions")
+    .select("company_id, status, current_period_end, cancel_at_period_end, renews, gateway_provider, plan:plans(name)")
+    .is("deleted_at", null)
+    .in("company_id", companyIds);
+  if (error) throw new AppError("internal_error", "Falha ao carregar os planos das empresas", error);
+  const rows = (data ?? []) as unknown as (PulseSubscription & { plan: { name: string } | null })[];
+  const now = new Date();
+  return new Map(companyIds.map((id) => {
+    const row = rows.find((item) => item.company_id === id);
+    return [id, companyPlanLabel(row, row?.plan?.name, now)];
+  }));
+}
+
 export default async function CompaniesAdminPage({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
   if (!(await getPlatformAdminId())) redirect("/dashboard");
 
@@ -60,7 +79,8 @@ export default async function CompaniesAdminPage({ searchParams }: { searchParam
   if (filtered) companiesQuery = companiesQuery.in("id", [...filtered.keys()]);
 
   const [plans, { data: companies }] = await Promise.all([getPlanAdminService().listActive(), companiesQuery]);
-  const flags = await (await getCompanyEvidenceReader()).getFlags((companies ?? []).map((company) => company.id));
+  const ids = (companies ?? []).map((company) => company.id);
+  const [flags, planByCompany] = await Promise.all([(await getCompanyEvidenceReader()).getFlags(ids), planLabels(ids)]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -106,6 +126,7 @@ export default async function CompaniesAdminPage({ searchParams }: { searchParam
                   ) : null}
                   {flags[company.id]?.lastCheck?.declarant_in_partners === false ? <Badge variant="outline">Fora do quadro de sócios</Badge> : null}
                   {flags[company.id]?.reports ? <Badge variant="destructive">{flags[company.id].reports === 1 ? "1 denúncia" : `${flags[company.id].reports} denúncias`}</Badge> : null}
+                  <Badge variant={planByCompany.get(company.id) === NO_PLAN_LABEL ? "outline" : "secondary"}>{planByCompany.get(company.id)}</Badge>
                   <span className="text-xs text-muted-foreground tabular-nums">{formatDate(company.created_at)}</span>
                 </span>
               </li>

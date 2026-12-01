@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-01 (Visão geral do super admin mais visual, com gráfico, situação das empresas e próximas datas)
+**Última atualização:** 2026-12-01 (lista de empresas do super admin mostra o plano de cada uma)
 
 ## Sumário
 
@@ -698,7 +698,7 @@ Nada aqui atrapalha quem é honesto: a declaração é um clique e a conferênci
 | **CNPJ válido** | O CNPJ dos dados da empresa precisa ter os dígitos verificadores certos ("CNPJ inválido. Confira os números."). | Vale no cadastro e em Configurações. |
 | **Conferência na base pública** | No cadastro com CNPJ e a cada troca de CNPJ, consulta a base pública da Receita (BrasilAPI) e guarda em `company_cnpj_checks`: CNPJ confere, nome não confere, CNPJ não ativo, CNPJ não existe ou consulta indisponível; razão social, nome fantasia, situação, abertura e município; e se o nome de quem declarou aparece no quadro de sócios (primeiro e último nome). | Não bloqueia: só sinaliza. A lista de sócios não é guardada, só o sim ou não. Falha da base fica como "indisponível" e não impede o cadastro. |
 | **Denúncia** (`/denunciar`) | Sem login: motivo (se passa por outra empresa, cobrança suspeita, outro), relato, nome opcional e contato. Vinda do link de um orçamento ("Denunciar uso indevido" no fim da página), já leva a empresa e o orçamento. O suporte (`brand.legal.supportEmail`) recebe um aviso por e-mail. | 5 por hora por endereço de rede e campo escondido contra robôs. Guardada em `abuse_reports` com IP e navegador. Na demonstração, é recusada. |
-| **Sinais em `/admin/empresas`** | Cada empresa mostra: suspensa, resultado da última conferência do CNPJ quando não confere, "Fora do quadro de sócios" e o número de denúncias. O nome abre os comprovantes. | Só super admin. |
+| **Sinais em `/admin/empresas`** | Cada empresa mostra o **plano** (com "em teste", "em atraso" ou "cancelado", quando for o caso, ou "Sem plano"), e ainda: suspensa, resultado da última conferência do CNPJ quando não confere, "Fora do quadro de sócios" e o número de denúncias. O nome abre os comprovantes. | Só super admin. |
 | **Denúncias** (`/admin/denuncias`) | As 100 mais recentes, com motivo, relato, contato e IP, ligadas à empresa. | Só super admin. |
 | **Comprovantes da empresa** (`/admin/empresas/[id]`) | Dados da empresa, declarações, conferências do CNPJ, denúncias e histórico de suspensão. "Imprimir ou salvar em PDF" imprime só o conteúdo, com a data em que foi gerado. | Só super admin. |
 | **Suspender e reativar** | Na página de comprovantes, com motivo obrigatório. Suspensa, a empresa não abre nenhuma tela do painel (vai para `/empresa-suspensa`, que mostra o contato do suporte sem citar o motivo), as ações do servidor recusam e os links de orçamento dela deixam de abrir (404). Os dados ficam guardados. | Cada suspensão e reativação vai para `company_suspension_events` (quem, quando, motivo) e para a auditoria da empresa. A empresa não consegue se reativar pela API. |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PulseCompany, PulseSubscription } from "@/types/adminPulse";
-import { buildPulse, situationOf } from "./adminPulseService";
+import { buildPulse, companyPlanLabel, situationOf } from "./adminPulseService";
 
 const NOW = new Date("2026-12-01T18:00:00Z");
 const company = (id: string, created_at = "2026-11-20T12:00:00Z"): PulseCompany => ({ id, name: `Empresa ${id}`, created_at });
@@ -38,5 +38,17 @@ describe("pulso da plataforma", () => {
       NOW,
     );
     expect(upcoming.map((item) => [item.companyId, item.kind, item.daysLeft])).toEqual([["b", "trial", 2], ["c", "end", 9], ["a", "charge", 27]]);
+  });
+});
+
+describe("etiqueta do plano", () => {
+  it("nome do plano, com a situação só quando foge do normal", () => {
+    expect(companyPlanLabel(sub("a"), "Mensal", NOW)).toBe("Mensal");
+    expect(companyPlanLabel(sub("a", { status: "trialing" }), "EverApps", NOW)).toBe("EverApps · em teste");
+    expect(companyPlanLabel(sub("a", { status: "past_due" }), "Mensal", NOW)).toBe("Mensal · em atraso");
+    expect(companyPlanLabel(sub("a", { status: "canceled" }), "Mensal", NOW)).toBe("Mensal · cancelado");
+    expect(companyPlanLabel(sub("a", { gateway_provider: null, current_period_end: null }), "Cortesia", NOW)).toBe("Cortesia");
+    expect(companyPlanLabel(undefined, undefined, NOW)).toBe("Sem plano");
+    expect(companyPlanLabel(sub("a", { status: "canceled", current_period_end: "2026-11-01T00:00:00Z" }), "Mensal", NOW)).toBe("Sem plano");
   });
 });
