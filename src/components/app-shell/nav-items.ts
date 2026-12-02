@@ -7,6 +7,7 @@ import {
   ChartColumn,
   ClipboardCheck,
   HardHat,
+  LifeBuoy,
   FileText,
   LayoutDashboard,
   Settings,
@@ -58,6 +59,7 @@ export const navItems: NavItem[] = [
     icon: Settings,
     roles: ["owner", "admin", "member", "technician"],
   },
+  { title: "Ajuda", href: "/dashboard/ajuda", icon: LifeBuoy, roles: ["owner", "admin", "member", "technician"] },
 ];
 
 /** Páginas abertas a partir de Configurações, sem item próprio no menu. */

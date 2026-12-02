@@ -29,7 +29,7 @@ export const hero = {
  * Pasta das telas da página inicial. Suba a versão a cada nova captura (ver CLAUDE.md): o caminho
  * novo impede que o navegador mostre a imagem antiga do cache.
  */
-export const LANDING_SCREENS = "/landing/v18";
+export const LANDING_SCREENS = "/landing/v19";
 
 /** Telas em destaque. As imagens são capturas reais do sistema, com dados fictícios. */
 export const showcases: {
@@ -218,6 +218,10 @@ export const benefits: { icon: LucideIcon; title: string; description: string }[
 ];
 
 export const faq = [
+  {
+    question: "E se eu tiver dúvida de como usar?",
+    answer: "Dentro do sistema há uma Central de Ajuda com o passo a passo de cada tarefa e um assistente no botão \"?\", que mostra a ajuda da tela em que você está. Se ainda precisar, fale com o suporte pelo WhatsApp.",
+  },
   {
     question: "Preciso instalar alguma coisa?",
     answer: "Não. O sistema funciona no navegador, no computador e no celular. Se quiser, instale no celular como aplicativo, direto da tela inicial, sem loja de aplicativos.",

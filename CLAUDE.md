@@ -88,6 +88,13 @@ Ao criar um arquivo novo, pergunte: "isso é lógica de negócio (service), esta
 - Toda mudança que cria, altera ou remove uma funcionalidade, permissão, limite, rota ou integração **atualiza a seção correspondente de `FUNCIONALIDADES.md` no mesmo commit**, junto com a data de "Última atualização"
 - Mudança só interna (refatoração, teste, estilo) que não altera comportamento não precisa atualizar
 
+## Central de Ajuda (manual dentro do app)
+
+- Os artigos ficam em `src/features/help/articles.ts`, escritos para o cliente: uma tarefa por artigo, passos curtos, com os nomes exatos dos botões da tela. A página "Ajuda" e o assistente do botão "?" leem a mesma lista: não duplicar texto em outro lugar.
+- Toda mudança que cria, renomeia ou altera um botão, uma tela, um fluxo ou uma regra que o cliente usa **atualiza o artigo correspondente no mesmo commit**, junto do `FUNCIONALIDADES.md`. Funcionalidade nova que o cliente vai usar ganha artigo novo.
+- Tela nova no menu precisa de artigo com a rota dela em `screens`, para cada papel que a vê; o teste `src/features/help/helpArticles.test.ts` falha sem isso, e também quando um artigo aponta para uma tela que não existe.
+- Só o que o sistema faz hoje. Antes de escrever um passo, confira o rótulo do botão no código.
+
 ## Página inicial e demonstração
 
 A página inicial (`src/app/page.tsx`) vende o produto com telas reais e a demonstração (`/demo`) mostra o sistema com dados fictícios. As duas precisam acompanhar o sistema:

@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-01 (lista de empresas do super admin com cores por situação e filtros)
+**Última atualização:** 2026-12-02 (Central de Ajuda e assistente de perguntas prontas no app)
 
 ## Sumário
 
@@ -321,6 +321,8 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 - **Nome do produto:** provisório e editável só em `src/config/brand.ts`. Um teste falha se o nome aparecer fixo em outro arquivo de `src/`.
 - **Acessibilidade:** link "Pular para o conteúdo" (primeiro Tab), rótulos em pt-BR para leitores
   de tela, descrição textual nos gráficos.
+
+- **Central de Ajuda** (item "Ajuda" do menu, `/dashboard/ajuda`, para todos os papéis): passo a passo das tarefas do dia a dia, por assunto, com "Comece por aqui" em destaque, busca sem diferença de acento e um artigo por tarefa (`/dashboard/ajuda/[slug]`, com dicas, "Veja também" e "Falar com o suporte"). Cada papel vê só os artigos das telas que usa: o técnico vê os de visitas e ordem de serviço. **Assistente "?"** no topo de toda tela do painel: abre uma conversa de perguntas prontas que começa pela ajuda da tela aberta, oferece os assuntos, aceita uma palavra para buscar e leva ao suporte pelo WhatsApp, com o assunto já escrito. As respostas vêm dos mesmos artigos; não há inteligência artificial nem resposta inventada. Os artigos ficam em `src/features/help/articles.ts`, e um teste falha se uma tela do menu ficar sem artigo ou se um artigo apontar para uma tela que não existe.
 
 ## 12. Páginas públicas
 

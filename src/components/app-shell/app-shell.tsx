@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { brand } from "@/config/brand";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/providers/tenant-provider";
+import { HelpAssistant } from "@/features/help/components/help-assistant";
 import { Breadcrumbs } from "./breadcrumbs";
 import { CompanySwitcher } from "./company-switcher";
 import { InstallBanner } from "@/features/pwa/components/install-banner";
@@ -105,6 +106,7 @@ export function AppShell({
             <Breadcrumbs pathname={pathname} items={area?.items} />
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {area ? null : <HelpAssistant />}
             {area ? null : <CompanySwitcher canCreate={canCreateCompany} />}
             <div className="hidden lg:block">
               <UserMenu {...user} />
