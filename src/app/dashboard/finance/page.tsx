@@ -74,9 +74,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const profile = await (await getCompanyProfileService()).get(active.id);
   const today = todayInTimezone(profile.timezone);
   const currentMonth = `${today.slice(0, 7)}-01`;
-  // A aba Agora vai até o mês atual: o que vem depois é a aba Futuro.
+  // A aba Mês a mês vai até o mês atual: o que vem depois é a aba Próximos meses.
   const month = isValidDate(`${params.m}-01`) && `${params.m}-01` <= currentMonth ? `${params.m}-01` : currentMonth;
-  const tab = params.aba === "futuro" ? "futuro" : "agora";
+  // "futuro" era o nome antigo da aba: links já enviados continuam abrindo nela.
+  const tab = params.aba === "proximos" || params.aba === "futuro" ? "futuro" : "agora";
   const cards = await (await getExpenseService()).listCards({ companyId: active.id, role: active.role });
   const overview = await (await getFinanceService()).getOverview({ companyId: active.id, role: active.role }, month, today);
   const targetMarginPercent = profile.target_margin_percent ?? 20;
@@ -107,17 +108,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <ReportButton companyName={active.name} cards={cards} today={today} />
       </div>
 
-      {/* Abas: Agora (o mês escolhido nas setas) e Futuro (a partir de hoje). */}
+      {/* Abas: Mês a mês (o mês escolhido nas setas) e Próximos meses (a partir de hoje). */}
       <nav className="flex gap-2" aria-label="Período do financeiro">
         {(["agora", "futuro"] as const).map((key) => (
           <Link
             key={key}
             scroll={false}
-            href={key === "futuro" ? `/dashboard/finance?aba=futuro&m=${month.slice(0, 7)}` : monthHref(month)}
+            href={key === "futuro" ? `/dashboard/finance?aba=proximos&m=${month.slice(0, 7)}` : monthHref(month)}
             aria-current={tab === key ? "page" : undefined}
             className={`rounded-full px-4 py-2 text-sm lg:py-1.5 ${tab === key ? "bg-primary font-medium text-primary-foreground" : "border bg-card hover:bg-muted"}`}
           >
-            {key === "agora" ? "Agora" : "Futuro"}
+            {key === "agora" ? "Mês a mês" : "Próximos meses"}
           </Link>
         ))}
       </nav>
@@ -196,7 +197,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           {overview.projection ? (
             <Card>
               <CardHeader>
-                <CardTitle>Mês a mês</CardTitle>
+                <CardTitle>Resumo por mês</CardTitle>
                 <CardDescription>Os números do gráfico, com o saldo que vai sobrando.</CardDescription>
               </CardHeader>
               <CardContent>
@@ -218,7 +219,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <ChevronRight className="size-4" />
             </Button>
           ) : (
-            <Button variant="outline" size="icon-sm" disabled aria-label="Próximo mês (o que vem depois está na aba Futuro)" title="Os próximos meses estão na aba Futuro">
+            <Button variant="outline" size="icon-sm" disabled aria-label="Próximo mês (o que vem depois está na aba Próximos meses)" title="O que vem depois está na aba Próximos meses">
               <ChevronRight className="size-4" />
             </Button>
           )}
@@ -253,14 +254,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               {/* No computador fica sempre à vista, ao lado das categorias; no celular, recolhido para não alongar a tela. */}
               <Card className="max-lg:hidden lg:flex-1">
                 <CardHeader>
-                  <CardTitle>Mês a mês</CardTitle>
+                  <CardTitle>Resumo por mês</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <MonthlyRows series={overview.series} selected={month} monthHref={monthHref} />
                 </CardContent>
               </Card>
               <details className="rounded-xl border bg-card px-4 py-3 text-sm lg:hidden">
-                <summary className="cursor-pointer font-medium">Ver mês a mês</summary>
+                <summary className="cursor-pointer font-medium">Ver resumo por mês</summary>
                 <div className="mt-2">
                   <MonthlyRows series={overview.series} selected={month} monthHref={monthHref} />
                 </div>
