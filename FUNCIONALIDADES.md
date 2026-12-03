@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-03 (Financeiro com projeção dos próximos 6 meses)
+**Última atualização:** 2026-12-02 (Central de Ajuda e assistente de perguntas prontas no app)
 
 ## Sumário
 
@@ -637,7 +637,6 @@ Tela em `/dashboard/finance`, só para owner e admin.
 | **Serviços fechados antes** | Viraram uma parcela única, recebida na data de competência: nenhum valor mudou. |
 | **Últimos 6 meses** | Gráfico de faturado, recebido e gastos e, logo abaixo, "Mês a mês" com faturado, recebido, pago e caixa (recebido − pago) de cada mês (do mais recente ao mais antigo; tocar no mês abre esse mês). No computador fica sempre aberto; no celular, recolhido em "Ver mês a mês". |
 | **Próximas 4 semanas** (fluxo de caixa) | A partir de hoje, semana a semana: entra o que vence das parcelas a receber (já sem a taxa do cartão), sai o que vence das contas a pagar (parcelas ainda não pagas), as recorrências já geradas com data de amanhã em diante e as dos meses ainda não gerados. O que já foi pago não entra: esse dinheiro já saiu. Mostra o que entra, o que sai, o resultado da semana e o acumulado, mais o total das 4 semanas. Não conta o saldo que já está no banco, e diz isso. O atrasado fica fora das semanas, citado à parte; se o acumulado fica negativo, avisa até quando sai mais do que entra. |
-| **Próximos 6 meses** (projeção) | Mesmas regras das 4 semanas, mês a mês: o mês atual de hoje até o fim dele e os 5 seguintes inteiros. Entra o que vence das parcelas a receber (sem a taxa do cartão); sai o que vence das contas a pagar e as recorrentes, inclusive dos meses ainda não gerados. Só o que já está lançado: serviço aprovado e ainda não fechado não entra, porque não tem parcela. Gráfico de barras (entra e sai) com a linha do saldo acumulado e a lista mês a mês (no celular, em linhas compactas). Avisa o mês em que o lançado para sair passa o que entra e cita os atrasados à parte. Não conta o saldo do banco. |
 | **Gastos por categoria** | Só do mês escolhido, da maior para a menor. |
 | **Previsão** | Aprovados a fechar e enviados aguardando resposta. Fica separada e não entra no saldo. |
 | **Listas** | Orçamentos fechados e lançamentos de gasto do mês. |
