@@ -150,7 +150,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               />
             </div>
           ) : null}
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             {overview.projection ? (
               <BarChartCard
                 title="Próximos 6 meses"
@@ -236,7 +236,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               hint={`Recebido − pago. Pelo faturado: ${formatCents(overview.balanceCents)}`}
             />
           </div>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
               <BarChartCard
                 title="Últimos 6 meses"
@@ -318,7 +318,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 )}
               </CardContent>
             </Card>
-            <Card>
+            <Card className="lg:flex-1">
               <CardHeader>
                 <CardTitle>Resultado por serviço</CardTitle>
                 <CardDescription>Serviços fechados no mês, descontados os gastos ligados, as horas da equipe{TAX_UI_ENABLED ? " e o imposto estimado" : ""}. Meta de margem: {targetMarginPercent}%.</CardDescription>

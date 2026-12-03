@@ -50,7 +50,7 @@ export default async function MembersPage({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+        <div className="flex flex-col gap-6 lg:col-span-2 lg:[&>div:first-child]:flex-1">
           <MembersList members={members.items} />
           <PaginationControls
             page={members.page}
@@ -66,7 +66,7 @@ export default async function MembersPage({
           ) : null}
         </div>
 
-        <Card className="h-fit">
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <UserPlus className="size-4" />
