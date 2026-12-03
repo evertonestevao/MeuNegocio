@@ -99,9 +99,9 @@ export function ServiceCostSection({
         </p>
       ) : null}
 
-      {/* No computador: gastos lançados à esquerda; custos por categoria e mão de obra à direita. No celular, o resumo vem primeiro. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex flex-col gap-4 lg:order-2">
+      {/* Custos por categoria e mão de obra à esquerda (no celular, em cima); gastos lançados à direita. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Custos por categoria</CardTitle>
@@ -159,7 +159,7 @@ export function ServiceCostSection({
           </Card>
         </div>
 
-        <Card className="lg:order-1">
+        <Card>
           <CardHeader>
             <CardTitle>Gastos lançados</CardTitle>
             <CardDescription>Também entram no caixa do mês, em Gastos e no Financeiro.</CardDescription>
