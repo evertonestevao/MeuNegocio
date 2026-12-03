@@ -253,7 +253,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "dinheiro",
     summary: "Entenda cada número da tela do Financeiro.",
     steps: [
-      "A tela tem duas abas: Agora, com o mês das setas, e Futuro, com o que vem a partir de hoje.",
+      "A tela tem duas abas: Agora, com o mês das setas (até o mês atual), e Futuro, com o que vem a partir de hoje.",
       "Faturado: o que foi vendido, pelos serviços fechados no mês.",
       "Recebido: o dinheiro que de fato entrou.",
       "Gastos: o que foi comprado no mês, pela data do gasto, mesmo o que ainda vai ser pago.",

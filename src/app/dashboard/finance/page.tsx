@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight, HandCoins, Scale, TrendingDown, TrendingUp } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, HandCoins, Scale, TrendingDown, TrendingUp } from "lucide-react";
 import { TAX_UI_ENABLED } from "@/config/features";
 import { BarChartCard } from "@/components/charts/bar-chart-card";
 import { MetricCard } from "@/components/metric-card";
@@ -73,7 +73,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const profile = await (await getCompanyProfileService()).get(active.id);
   const today = todayInTimezone(profile.timezone);
-  const month = isValidDate(`${params.m}-01`) ? `${params.m}-01` : `${today.slice(0, 7)}-01`;
+  const currentMonth = `${today.slice(0, 7)}-01`;
+  // A aba Agora vai até o mês atual: o que vem depois é a aba Futuro.
+  const month = isValidDate(`${params.m}-01`) && `${params.m}-01` <= currentMonth ? `${params.m}-01` : currentMonth;
   const tab = params.aba === "futuro" ? "futuro" : "agora";
   const cards = await (await getExpenseService()).listCards({ companyId: active.id, role: active.role });
   const overview = await (await getFinanceService()).getOverview({ companyId: active.id, role: active.role }, month, today);
@@ -123,7 +125,31 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       {tab === "futuro" ? (
         <>
           <p className="-mt-2 text-sm text-muted-foreground">A partir de hoje, {formatDate(today)}: o que já está lançado para entrar e sair.</p>
-          {overview.cashFlow ? <CashFlowCard flow={overview.cashFlow} /> : null}
+          {overview.projection ? (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <MetricCard icon={HandCoins} tone="success" label="A receber em 6 meses" value={formatCents(overview.projection.inCents)} hint="Parcelas lançadas, sem a taxa do cartão" />
+              <MetricCard icon={TrendingDown} tone="warning" label="A pagar em 6 meses" value={formatCents(overview.projection.outCents)} hint="Contas a pagar e gastos fixos" />
+              <MetricCard
+                icon={Scale}
+                tone={overview.projection.netCents < 0 ? "danger" : "success"}
+                toneValue
+                label="Saldo previsto"
+                value={formatCents(overview.projection.netCents)}
+                hint="Recebimentos − gastos, sem o saldo do banco"
+              />
+              <MetricCard
+                icon={CalendarClock}
+                tone={overview.projection.lowest.cumulativeCents < 0 ? "danger" : "info"}
+                label="Mês mais apertado"
+                value={overview.projection.lowest.cumulativeCents < 0 ? formatMonth(overview.projection.lowest.month).replace(/ de \d{4}$/, "") : "Nenhum"}
+                hint={
+                  overview.projection.lowest.cumulativeCents < 0
+                    ? `Saldo chega a ${formatCents(overview.projection.lowest.cumulativeCents)}`
+                    : "O saldo previsto não fica negativo"
+                }
+              />
+            </div>
+          ) : null}
           <div className="grid items-start gap-4 lg:grid-cols-2">
             {overview.projection ? (
               <BarChartCard
@@ -141,9 +167,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                   { key: "gastos", label: "Gastos", color: "var(--chart-2)" },
                 ]}
                 valueFormat={{ style: "currency", currency: "BRL", maximumFractionDigits: 0 }}
-              >
-                <ProjectionTable projection={overview.projection} />
-              </BarChartCard>
+              />
             ) : null}
             <Card>
               <CardHeader>
@@ -169,6 +193,18 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               </CardContent>
             </Card>
           </div>
+          {overview.projection ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Mês a mês</CardTitle>
+                <CardDescription>Os números do gráfico, com o saldo que vai sobrando.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ProjectionTable projection={overview.projection} />
+              </CardContent>
+            </Card>
+          ) : null}
+          {overview.cashFlow ? <CashFlowCard flow={overview.cashFlow} /> : null}
         </>
       ) : (
         <>
@@ -177,9 +213,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <ChevronLeft className="size-4" />
           </Button>
           <span className="min-w-36 text-center text-sm font-medium">{formatMonth(month)}</span>
-          <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
-            <ChevronRight className="size-4" />
-          </Button>
+          {month < currentMonth ? (
+            <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
+              <ChevronRight className="size-4" />
+            </Button>
+          ) : (
+            <Button variant="outline" size="icon-sm" disabled aria-label="Próximo mês (o que vem depois está na aba Futuro)" title="Os próximos meses estão na aba Futuro">
+              <ChevronRight className="size-4" />
+            </Button>
+          )}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <MetricCard icon={TrendingUp} tone="info" label="Faturado" value={formatCents(overview.revenueCents)} hint={changeHint(overview.revenueChange)} />

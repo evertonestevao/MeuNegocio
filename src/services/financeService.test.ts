@@ -314,7 +314,9 @@ describe("projeção dos próximos 6 meses", () => {
       ["2027-05-01", "2027-05-31", 700, 0, -1_200],
     ]);
     // Atrasado à parte; o que vence depois do 6º mês, o já recebido e o já pago ficam fora.
-    expect(projection).toMatchObject({ overdueCents: 500, inCents: 5_600, outCents: 6_800 });
+    expect(projection).toMatchObject({ overdueCents: 500, inCents: 5_600, outCents: 6_800, netCents: -1_200 });
+    // O caixa aperta em março (primeiro mês com o saldo mais baixo).
+    expect(projection.lowest).toEqual({ month: "2027-03-01", cumulativeCents: -1_900 });
   });
 
   it("as 4 semanas continuam iguais", () => {

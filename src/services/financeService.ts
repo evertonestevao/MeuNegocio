@@ -243,7 +243,9 @@ export function buildProjection(input: CashFlowInput & { months?: number }) {
       return { start: index === 0 ? input.today : month, end: addDays(addMonths(month, 1), -1) };
     }),
   );
-  return { months: rows, ...totals };
+  // O mês em que o saldo acumulado fica mais baixo: é onde o caixa aperta.
+  const lowest = rows.reduce((worst, row) => (row.cumulativeCents < worst.cumulativeCents ? row : worst), rows[0]);
+  return { months: rows, ...totals, netCents: totals.inCents - totals.outCents, lowest: { month: lowest.start, cumulativeCents: lowest.cumulativeCents } };
 }
 
 export type Projection = ReturnType<typeof buildProjection>;

@@ -620,7 +620,7 @@ Código: `src/services/expenseService.ts`, `src/lib/payables.ts`, `src/server/ac
 
 ## 24. Financeiro
 
-Tela em `/dashboard/finance`, só para owner e admin, em duas abas, com o botão Relatório no topo. **Agora** (padrão), com as setas do mês: os cartões de faturado, recebido, gastos e caixa, Últimos 6 meses, Mês a mês, Contas a receber, Gastos por categoria, Resultado por serviço e Lançamentos de gasto. **Futuro** (a partir de hoje, com a data; as setas não se aplicam): Próximas 4 semanas, Próximos 6 meses e Previsão dos orçamentos. A aba fica no endereço (`?aba=futuro`).
+Tela em `/dashboard/finance`, só para owner e admin, em duas abas, com o botão Relatório no topo. **Agora** (padrão), com as setas do mês, que vão até o mês atual (o que vem depois fica na aba Futuro; mês futuro no endereço abre o atual): os cartões de faturado, recebido, gastos e caixa, Últimos 6 meses, Mês a mês, Contas a receber, Gastos por categoria, Resultado por serviço e Lançamentos de gasto. **Futuro** (a partir de hoje, com a data; as setas não se aplicam): abre com quatro indicadores dos próximos 6 meses (a receber, a pagar, saldo previsto e o mês mais apertado, aquele em que o saldo acumulado fica mais baixo, ou "Nenhum" quando ele não fica negativo), depois o gráfico Próximos 6 meses ao lado da Previsão dos orçamentos, a tabela mês a mês e as Próximas 4 semanas. A aba fica no endereço (`?aba=futuro`).
 
 | Função | Regras |
 |---|---|

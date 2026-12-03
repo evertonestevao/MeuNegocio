@@ -11,21 +11,31 @@ export function ProjectionTable({ projection }: { projection: Projection }) {
   return (
     <div className="flex flex-col gap-3 text-sm">
       <ul className="flex flex-col divide-y" aria-label="Próximos 6 meses, mês a mês">
-        <li className="grid grid-cols-[1fr_repeat(3,minmax(0,6.5rem))] gap-2 pb-2 text-xs font-medium text-muted-foreground">
+        <li className="hidden grid-cols-[1fr_repeat(3,minmax(0,7rem))] gap-2 pb-2 text-xs font-medium text-muted-foreground sm:grid">
           <span>Mês</span>
           <span className="text-right">Recebimentos</span>
           <span className="text-right">Gastos</span>
           <span className="text-right">Saldo</span>
         </li>
         {projection.months.map((month, index) => (
-          <li key={month.start} className="grid grid-cols-[1fr_repeat(3,minmax(0,6.5rem))] items-center gap-2 py-2">
+          // No celular: mês e saldo na primeira linha, recebimentos e gastos embaixo.
+          <li key={month.start} className="grid grid-cols-2 gap-x-2 gap-y-0.5 py-2 sm:grid-cols-[1fr_repeat(3,minmax(0,7rem))] sm:items-center">
             <span className="font-medium first-letter:uppercase">
               {formatMonth(month.start).replace(/ de \d{4}$/, "")}
               {index === 0 ? <span className="block text-xs font-normal text-muted-foreground">a partir de hoje</span> : null}
             </span>
-            <span className="text-right tabular-nums">{formatCents(month.inCents)}</span>
-            <span className="text-right tabular-nums">{formatCents(month.outCents)}</span>
-            <span className={`text-right font-semibold tabular-nums ${tone(month.cumulativeCents)}`}>{signed(month.cumulativeCents)}</span>
+            <span className={`text-right font-semibold tabular-nums sm:order-last ${tone(month.cumulativeCents)}`}>
+              <span className="text-xs font-normal text-muted-foreground sm:hidden">Saldo </span>
+              {signed(month.cumulativeCents)}
+            </span>
+            <span className="text-xs text-muted-foreground tabular-nums sm:text-right sm:text-sm sm:text-foreground">
+              <span className="sm:hidden">Recebe </span>
+              {formatCents(month.inCents)}
+            </span>
+            <span className="text-right text-xs text-muted-foreground tabular-nums sm:text-sm sm:text-foreground">
+              <span className="sm:hidden">Paga </span>
+              {formatCents(month.outCents)}
+            </span>
           </li>
         ))}
       </ul>
