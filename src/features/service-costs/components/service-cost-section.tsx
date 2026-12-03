@@ -3,7 +3,9 @@ import { TAX_UI_ENABLED } from "@/config/features";
 import { MetricCard, type MetricTone } from "@/components/metric-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NewExpenseButton, type ExpenseFormOptions } from "@/features/expenses/components/expense-forms";
+import { formatQuantity } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
+import type { QuoteItem } from "@/types/database";
 import { groupExpensesByCategory } from "@/services/expenseService";
 import type { MarginStatus, ServiceCost } from "@/services/serviceCostService";
 import { formatHours, type ServiceCostPdfInput } from "../pdf";
@@ -23,6 +25,7 @@ export function ServiceCostSection({
   expenseOptions,
   today,
   pdf,
+  planned,
 }: {
   quoteId: string;
   cost: ServiceCost;
@@ -32,6 +35,8 @@ export function ServiceCostSection({
   expenseOptions: ExpenseFormOptions;
   today: string;
   pdf: ServiceCostPdfInput;
+  /** O que foi orçado, para comparar com o realizado. */
+  planned: { items: QuoteItem[]; discountCents: number; totalCents: number };
 }) {
   const largest = cost.categories[0]?.totalCents ?? 0;
   const difference = cost.plannedCostCents === null ? null : cost.totalCostCents - cost.plannedCostCents;
@@ -99,12 +104,13 @@ export function ServiceCostSection({
         </p>
       ) : null}
 
-      {/* Custos por categoria e mão de obra à esquerda (no celular, em cima); gastos lançados à direita. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      {/* Planejado x realizado, lado a lado. A mão de obra detalha as horas, abaixo do realizado. */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>Custos por categoria</CardTitle>
+              <CardTitle>Realizado: custos por categoria</CardTitle>
+              <CardDescription>O que já foi gasto, com as horas da equipe.</CardDescription>
             </CardHeader>
             <CardContent>
               {cost.categories.length === 0 ? (
@@ -161,18 +167,56 @@ export function ServiceCostSection({
 
         <Card>
           <CardHeader>
-            <CardTitle>Gastos lançados</CardTitle>
-            <CardDescription>Também entram no caixa do mês, em Gastos e no Financeiro.</CardDescription>
+            <CardTitle>Planejado: itens do orçamento</CardTitle>
+            <CardDescription>O que foi orçado ao cliente{cost.plannedCostCents !== null ? `, com custo previsto de ${formatCents(cost.plannedCostCents)}` : ""}.</CardDescription>
           </CardHeader>
-          <CardContent>
-            {cost.expenses.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum gasto ligado a este serviço.</p>
-            ) : (
-              <ServiceExpenseList expenses={cost.expenses} groups={groupExpensesByCategory(cost.expenses)} options={expenseOptions} />
-            )}
+          <CardContent className="flex flex-col gap-2 text-sm">
+            <ul className="flex flex-col divide-y">
+              {planned.items.map((item) => {
+                const [name, ...rest] = item.description.split(" — ");
+                return (
+                  <li key={item.id} className="flex justify-between gap-3 py-2">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-medium break-words">{name}</span>
+                      {rest.length ? <span className="line-clamp-1 text-xs text-muted-foreground">{rest.join(" — ")}</span> : null}
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {item.pricing_mode === "hourly"
+                          ? `${formatQuantity(item.quantity)} h × ${item.people} ${item.people === 1 ? "pessoa" : "pessoas"} × ${formatCents(item.unit_price_cents)}/h`
+                          : `${formatQuantity(item.quantity)} ${item.unit} × ${formatCents(item.unit_price_cents)}`}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatCents(item.line_total_cents)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            {planned.discountCents > 0 ? (
+              <p className="flex justify-between gap-3 text-muted-foreground">
+                <span>Desconto</span>
+                <span className="tabular-nums">− {formatCents(planned.discountCents)}</span>
+              </p>
+            ) : null}
+            <p className="flex justify-between gap-3 rounded-lg bg-muted px-3 py-2 font-semibold">
+              <span>Total orçado</span>
+              <span className="tabular-nums">{formatCents(planned.totalCents)}</span>
+            </p>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Gastos lançados</CardTitle>
+          <CardDescription>Também entram no caixa do mês, em Gastos e no Financeiro.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {cost.expenses.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum gasto ligado a este serviço.</p>
+          ) : (
+            <ServiceExpenseList expenses={cost.expenses} groups={groupExpensesByCategory(cost.expenses)} options={expenseOptions} />
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }

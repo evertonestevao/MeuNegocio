@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-02 (Central de Ajuda e assistente de perguntas prontas no app)
+**Última atualização:** 2026-12-03 (serviço mostra planejado e realizado lado a lado)
 
 ## Sumário
 
@@ -661,7 +661,7 @@ Para orçamentos aprovados ou fechados. Só owner e admin: membro e técnico nã
 | **Faturamento dos 12 meses** | Para cada mês, o lançado no sistema (orçamentos fechados, pela data de competência) e um campo opcional "Informado", que vale no lugar dele: para os meses de antes do sistema ou quando o faturamento real foi outro. Só meses já fechados, dos últimos dois anos. A alíquota é recalculada na tela enquanto se digita. Só owner e admin leem e informam (`company_monthly_revenues`). |
 | **Gastos do serviço** | São os mesmos gastos do caixa (`expenses`), com o campo opcional "Serviço (orçamento)" e "Fornecedor". "Lançar gasto" já vem com o orçamento escolhido. Só gasto pontual pode ser ligado, e só a orçamento aprovado ou fechado da mesma empresa (trava no banco). A lista "Gastos lançados" tem duas formas: **Por categoria** (padrão) agrupa os gastos como o resumo "Custos por categoria", na mesma ordem e com o subtotal e a quantidade de cada grupo, e dentro do grupo do mais recente para o mais antigo; **Por data** mostra todos juntos pela data do gasto. A escolha fica guardada no navegador. |
 | **Mão de obra** | Horas lançadas nas visitas do orçamento vezes o custo por hora de cada pessoa (em Equipe); sem ele, o valor pago por hora ao prestador. A hora do CLT é custo apropriado: o salário continua saindo uma vez só, no caixa do mês. Horas sem custo cadastrado geram aviso. |
-| **Previsto x realizado** | Compara o custo previsto no orçamento (o custo de cada item, ou o do catálogo) com o custo real. |
+| **Previsto x realizado** | Compara o custo previsto no orçamento (o custo de cada item, ou o do catálogo) com o custo real. Na página, lado a lado: **Realizado: custos por categoria** (com a **Mão de obra** logo abaixo) e **Planejado: itens do orçamento** (cada item com quantidade, valor e total, o desconto, o total orçado e, quando há, o custo previsto). Os gastos lançados ficam embaixo, na largura toda. |
 | **Relatório do serviço** | PDF de uso interno com resultado, imposto estimado, custos por categoria, gastos e horas. |
 | **Resultado por serviço** (Financeiro) | Serviços fechados no mês, do maior resultado ao prejuízo, com a margem, já descontado o imposto estimado. |
 | **Meta de margem** (Configurações › Dados para orçamentos) | De 0 a 100%, padrão 20%. |

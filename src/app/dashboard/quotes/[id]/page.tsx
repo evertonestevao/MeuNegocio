@@ -192,6 +192,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           targetMarginPercent={targetMarginPercent}
           expenseOptions={costs.options}
           today={today}
+          planned={{ items, discountCents: quote.discount_cents, totalCents: quote.total_cents }}
           pdf={{
             companyName: active.name,
             quoteNumber: formatQuoteNumber(quote.number),
