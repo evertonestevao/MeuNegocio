@@ -99,77 +99,80 @@ export function ServiceCostSection({
         </p>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Custos por categoria</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {cost.categories.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum custo ainda. Lance os gastos do serviço; as horas da equipe{TAX_UI_ENABLED ? " e o imposto" : ""} entram sozinhos.</p>
-            ) : (
-              <ul className="flex flex-col gap-3 text-sm">
-                {cost.categories.map((category) => (
-                  <li key={category.categoryId} className="flex flex-col gap-1.5">
-                    <div className="flex justify-between gap-3">
-                      <span>{category.name}</span>
-                      <span className="font-semibold tabular-nums">{formatCents(category.totalCents)}</span>
-                    </div>
-                    <span className="h-2.5 overflow-hidden rounded-full bg-muted">
-                      <span
-                        className={`block h-full rounded-full ${category.categoryId === "labor" ? "bg-chart-1" : category.categoryId === "tax" || category.categoryId === "card_fee" || category.categoryId === "anticipation" ? "bg-chart-3" : "bg-chart-2"}`}
-                        style={{ width: `${largest ? Math.round((category.totalCents / largest) * 100) : 0}%` }}
-                      />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="size-4 text-info" /> Mão de obra
-            </CardTitle>
-            <CardDescription>Horas lançadas nas visitas deste orçamento, pelo custo por hora de cada pessoa.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {cost.labor.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma hora lançada nas visitas deste orçamento.</p>
-            ) : (
-              <ul className="flex flex-col divide-y text-sm">
-                {cost.labor.map((line) => (
-                  <li key={line.employeeId} className="flex justify-between gap-3 py-2">
-                    <span className="flex min-w-0 flex-col">
-                      <span className="font-medium">{line.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {formatHours(line.minutes)} × {line.rateCents ? formatCents(line.rateCents) : "sem custo por hora"}
+      {/* No computador: gastos lançados à esquerda; custos por categoria e mão de obra à direita. No celular, o resumo vem primeiro. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-4 lg:order-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Custos por categoria</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {cost.categories.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum custo ainda. Lance os gastos do serviço; as horas da equipe{TAX_UI_ENABLED ? " e o imposto" : ""} entram sozinhos.</p>
+              ) : (
+                <ul className="flex flex-col gap-3 text-sm">
+                  {cost.categories.map((category) => (
+                    <li key={category.categoryId} className="flex flex-col gap-1.5">
+                      <div className="flex justify-between gap-3">
+                        <span>{category.name}</span>
+                        <span className="font-semibold tabular-nums">{formatCents(category.totalCents)}</span>
+                      </div>
+                      <span className="h-2.5 overflow-hidden rounded-full bg-muted">
+                        <span
+                          className={`block h-full rounded-full ${category.categoryId === "labor" ? "bg-chart-1" : category.categoryId === "tax" || category.categoryId === "card_fee" || category.categoryId === "anticipation" ? "bg-chart-3" : "bg-chart-2"}`}
+                          style={{ width: `${largest ? Math.round((category.totalCents / largest) * 100) : 0}%` }}
+                        />
                       </span>
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatCents(line.costCents)}</span>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="size-4 text-info" /> Mão de obra
+              </CardTitle>
+              <CardDescription>Horas lançadas nas visitas deste orçamento, pelo custo por hora de cada pessoa.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {cost.labor.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhuma hora lançada nas visitas deste orçamento.</p>
+              ) : (
+                <ul className="flex flex-col divide-y text-sm">
+                  {cost.labor.map((line) => (
+                    <li key={line.employeeId} className="flex justify-between gap-3 py-2">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-medium">{line.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatHours(line.minutes)} × {line.rateCents ? formatCents(line.rateCents) : "sem custo por hora"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">{formatCents(line.costCents)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="lg:order-1">
+          <CardHeader>
+            <CardTitle>Gastos lançados</CardTitle>
+            <CardDescription>Também entram no caixa do mês, em Gastos e no Financeiro.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {cost.expenses.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum gasto ligado a este serviço.</p>
+            ) : (
+              <ServiceExpenseList expenses={cost.expenses} groups={groupExpensesByCategory(cost.expenses)} options={expenseOptions} />
             )}
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Gastos lançados</CardTitle>
-          <CardDescription>Também entram no caixa do mês, em Gastos e no Financeiro.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {cost.expenses.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum gasto ligado a este serviço.</p>
-          ) : (
-            <ServiceExpenseList expenses={cost.expenses} groups={groupExpensesByCategory(cost.expenses)} options={expenseOptions} />
-          )}
-        </CardContent>
-      </Card>
     </section>
   );
 }
