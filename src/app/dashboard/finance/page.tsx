@@ -95,123 +95,159 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const largestCategory = overview.categories[0]?.totalCents ?? 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-2xl font-extrabold tracking-tight">Financeiro</h1>
-        <p className="text-sm text-muted-foreground">Faturado é o que foi vendido (serviços fechados); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, -1))} aria-label="Mês anterior" />} nativeButton={false}>
-          <ChevronLeft className="size-4" />
-        </Button>
-        <span className="min-w-36 text-center text-sm font-medium">{formatMonth(month)}</span>
-        <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
-          <ChevronRight className="size-4" />
-        </Button>
-        <div className="ml-auto">
-          <ReportButton companyName={active.name} cards={cards} today={today} />
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-extrabold tracking-tight">Financeiro</h1>
+          <p className="text-sm text-muted-foreground">Faturado é o que foi vendido (serviços fechados); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
         </div>
+        <ReportButton companyName={active.name} cards={cards} today={today} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <MetricCard icon={TrendingUp} tone="info" label="Faturado" value={formatCents(overview.revenueCents)} hint={changeHint(overview.revenueChange)} />
-        <MetricCard icon={HandCoins} tone="success" label="Recebido" value={formatCents(overview.receivedCents)} hint={changeHint(overview.receivedChange)} />
-        <MetricCard icon={TrendingDown} tone="warning" label="Gastos" value={formatCents(overview.expenseCents)} hint={changeHint(overview.expenseChange)} />
-        <MetricCard
-          icon={Scale}
-          tone={overview.cashCents < 0 ? "danger" : "success"}
-          toneValue
-          label="Caixa do mês"
-          value={formatCents(overview.cashCents)}
-          hint={`Recebido − pago. Pelo faturado: ${formatCents(overview.balanceCents)}`}
-        />
-      </div>
-
-      {overview.cashFlow ? <CashFlowCard flow={overview.cashFlow} /> : null}
-
-      {/* Passado e futuro lado a lado: o que aconteceu e o que já está lançado para os próximos meses. */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
-          <BarChartCard
-            title="Últimos 6 meses"
-            data={chartData}
-            xKey="mes"
-            series={[
-              // Gastos na segunda posição: mantém a cor de sempre; recebido ganha a terceira.
-              { key: "faturado", label: "Faturado" },
-              { key: "gastos", label: "Gastos" },
-              { key: "recebido", label: "Recebido" },
-            ]}
-            valueFormat={{ style: "currency", currency: "BRL", maximumFractionDigits: 0 }}
-          />
-          {/* No computador fica sempre à vista, ao lado das categorias; no celular, recolhido para não alongar a tela. */}
-          <Card className="max-lg:hidden lg:flex-1">
-            <CardHeader>
-              <CardTitle>Mês a mês</CardTitle>
+      {/* Daqui para frente: sempre a partir de hoje, não muda com o mês escolhido mais abaixo. */}
+      <section className="flex flex-col gap-4" aria-labelledby="daqui-para-frente">
+        <div>
+          <h2 id="daqui-para-frente" className="font-heading text-lg font-bold">Daqui para frente</h2>
+          <p className="text-sm text-muted-foreground">A partir de hoje, {formatDate(today)}. Não muda com o mês escolhido mais abaixo.</p>
+        </div>
+        {overview.cashFlow ? <CashFlowCard flow={overview.cashFlow} /> : null}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {overview.projection ? (
+            <BarChartCard
+              title="Próximos 6 meses"
+              description="O que está lançado para receber e para pagar, pelo vencimento, mês a mês."
+              data={overview.projection.months.map((item) => ({
+                mes: formatMonth(item.start).slice(0, 3),
+                recebimentos: item.inCents / 100,
+                gastos: item.outCents / 100,
+              }))}
+              xKey="mes"
+              series={[
+                // Mesmas cores do gráfico ao lado: recebido em verde-água, gastos em laranja.
+                { key: "recebimentos", label: "Recebimentos", color: "var(--chart-3)" },
+                { key: "gastos", label: "Gastos", color: "var(--chart-2)" },
+              ]}
+              valueFormat={{ style: "currency", currency: "BRL", maximumFractionDigits: 0 }}
+            >
+              <ProjectionTable projection={overview.projection} />
+            </BarChartCard>
+          ) : null}
+          <div className="flex min-w-0 flex-col gap-4">
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <CardTitle>Contas a receber</CardTitle>
+              <Link href="/dashboard/finance/recebimentos" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary hover:underline">
+                Ver todas
+              </Link>
             </CardHeader>
-            <CardContent>
-              <MonthlyRows series={overview.series} selected={month} monthHref={monthHref} />
+            <CardContent className="flex flex-col gap-3">
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <span>
+                  A receber <strong className="tabular-nums">{formatCents(overview.receivables.openCents)}</strong>
+                </span>
+                {overview.receivables.overdueCents > 0 ? (
+                  <span className="text-destructive">
+                    Atrasado <strong className="tabular-nums">{formatCents(overview.receivables.overdueCents)}</strong>
+                  </span>
+                ) : null}
+              </p>
+              <ReceivableList
+                items={overview.receivables.upcoming}
+                today={today}
+                companyName={active.name}
+                reminderPhone={reminderPhone}
+                empty="Nada atrasado nem vencendo nos próximos 30 dias."
+              />
             </CardContent>
           </Card>
-          <details className="rounded-xl border bg-card px-4 py-3 text-sm lg:hidden">
-            <summary className="cursor-pointer font-medium">Ver mês a mês</summary>
-            <div className="mt-2">
-              <MonthlyRows series={overview.series} selected={month} monthHref={monthHref} />
-            </div>
-          </details>
+          <Card>
+            <CardHeader>
+              <CardTitle>Previsão</CardTitle>
+              <CardDescription>Ainda não entra no saldo: só vira faturamento quando o orçamento for fechado.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col gap-2 text-sm">
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Aprovados, a fechar</span>
+                <span className="tabular-nums">{formatCents(overview.forecast.approvedCents)}</span>
+              </p>
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Enviados, aguardando resposta</span>
+                <span className="tabular-nums">{formatCents(overview.forecast.sentCents)}</span>
+              </p>
+              <p className="flex justify-between gap-2 border-t pt-2 font-medium">
+                <span>Possível entrada</span>
+                <span className="tabular-nums">{formatCents(overview.forecast.possibleCents)}</span>
+              </p>
+              <Link href="/dashboard/quotes" className="w-fit font-medium text-primary hover:underline">
+                Ver orçamentos
+              </Link>
+            </CardContent>
+          </Card>
+          </div>
         </div>
-        {overview.projection ? (
-          <BarChartCard
-            title="Próximos 6 meses"
-            description="O que está lançado para receber e para pagar, pelo vencimento."
-            data={overview.projection.months.map((item) => ({
-              mes: formatMonth(item.start).slice(0, 3),
-              recebimentos: item.inCents / 100,
-              gastos: item.outCents / 100,
-            }))}
-            xKey="mes"
-            series={[
-              // Mesmas cores do gráfico ao lado: recebido em verde-água, gastos em laranja.
-              { key: "recebimentos", label: "Recebimentos", color: "var(--chart-3)" },
-              { key: "gastos", label: "Gastos", color: "var(--chart-2)" },
-            ]}
-            valueFormat={{ style: "currency", currency: "BRL", maximumFractionDigits: 0 }}
-          >
-            <ProjectionTable projection={overview.projection} />
-          </BarChartCard>
-        ) : null}
-      </div>
+      </section>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <CardTitle>Contas a receber</CardTitle>
-            <Link href="/dashboard/finance/recebimentos" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary hover:underline">
-              Ver todas
-            </Link>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <span>
-                A receber <strong className="tabular-nums">{formatCents(overview.receivables.openCents)}</strong>
-              </span>
-              {overview.receivables.overdueCents > 0 ? (
-                <span className="text-destructive">
-                  Atrasado <strong className="tabular-nums">{formatCents(overview.receivables.overdueCents)}</strong>
-                </span>
-              ) : null}
-            </p>
-            <ReceivableList
-              items={overview.receivables.upcoming}
-              today={today}
-              companyName={active.name}
-              reminderPhone={reminderPhone}
-              empty="Nada atrasado nem vencendo nos próximos 30 dias."
+      {/* Tudo desta parte segue o mês escolhido nas setas. */}
+      <section className="flex flex-col gap-4" aria-labelledby="mes-escolhido">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="mes-escolhido" className="font-heading text-lg font-bold">Mês escolhido</h2>
+            <p className="text-sm text-muted-foreground">Tudo abaixo segue o mês das setas.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, -1))} aria-label="Mês anterior" />} nativeButton={false}>
+              <ChevronLeft className="size-4" />
+            </Button>
+            <span className="min-w-36 text-center text-sm font-medium">{formatMonth(month)}</span>
+            <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <MetricCard icon={TrendingUp} tone="info" label="Faturado" value={formatCents(overview.revenueCents)} hint={changeHint(overview.revenueChange)} />
+          <MetricCard icon={HandCoins} tone="success" label="Recebido" value={formatCents(overview.receivedCents)} hint={changeHint(overview.receivedChange)} />
+          <MetricCard icon={TrendingDown} tone="warning" label="Gastos" value={formatCents(overview.expenseCents)} hint={changeHint(overview.expenseChange)} />
+          <MetricCard
+            icon={Scale}
+            tone={overview.cashCents < 0 ? "danger" : "success"}
+            toneValue
+            label="Caixa do mês"
+            value={formatCents(overview.cashCents)}
+            hint={`Recebido − pago. Pelo faturado: ${formatCents(overview.balanceCents)}`}
+          />
+        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
+            <BarChartCard
+              title="Últimos 6 meses"
+              data={chartData}
+              xKey="mes"
+              series={[
+                // Gastos na segunda posição: mantém a cor de sempre; recebido ganha a terceira.
+                { key: "faturado", label: "Faturado" },
+                { key: "gastos", label: "Gastos" },
+                { key: "recebido", label: "Recebido" },
+              ]}
+              valueFormat={{ style: "currency", currency: "BRL", maximumFractionDigits: 0 }}
             />
-          </CardContent>
-        </Card>
-        <div className="flex min-w-0 flex-col gap-4">
+            {/* No computador fica sempre à vista, ao lado das categorias; no celular, recolhido para não alongar a tela. */}
+            <Card className="max-lg:hidden lg:flex-1">
+              <CardHeader>
+                <CardTitle>Mês a mês</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <MonthlyRows series={overview.series} selected={month} monthHref={monthHref} />
+              </CardContent>
+            </Card>
+            <details className="rounded-xl border bg-card px-4 py-3 text-sm lg:hidden">
+              <summary className="cursor-pointer font-medium">Ver mês a mês</summary>
+              <div className="mt-2">
+                <MonthlyRows series={overview.series} selected={month} monthHref={monthHref} />
+              </div>
+            </details>
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Gastos por categoria</CardTitle>
@@ -236,71 +272,44 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               )}
             </CardContent>
           </Card>
-
-          <Card className="lg:flex-1">
+          <Card>
             <CardHeader>
-              <CardTitle>Previsão</CardTitle>
-              <CardDescription>Ainda não entra no saldo: só vira faturamento quando o orçamento for fechado.</CardDescription>
+              <CardTitle>Resultado por serviço</CardTitle>
+              <CardDescription>Serviços fechados no mês, descontados os gastos ligados, as horas da equipe{TAX_UI_ENABLED ? " e o imposto estimado" : ""}. Meta de margem: {targetMarginPercent}%.</CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-2 text-sm">
-              <p className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Aprovados, a fechar</span>
-                <span className="tabular-nums">{formatCents(overview.forecast.approvedCents)}</span>
-              </p>
-              <p className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Enviados, aguardando resposta</span>
-                <span className="tabular-nums">{formatCents(overview.forecast.sentCents)}</span>
-              </p>
-              <p className="flex justify-between gap-2 border-t pt-2 font-medium">
-                <span>Possível entrada</span>
-                <span className="tabular-nums">{formatCents(overview.forecast.possibleCents)}</span>
-              </p>
-              <Link href="/dashboard/quotes" className="w-fit font-medium text-primary hover:underline">
-                Ver orçamentos
-              </Link>
+            <CardContent>
+              {overview.revenues.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Feche um orçamento aprovado para lançar o faturamento.</p>
+              ) : (
+                <ul className="flex flex-col divide-y text-sm">
+                  {ranked.map((revenue) => {
+                    const result = results.get(revenue.quote_id);
+                    const tone = result?.status === "loss" ? "text-destructive" : result?.status === "low" ? "text-warning" : "text-success";
+                    return (
+                    <li key={revenue.id}>
+                      <Link href={`/dashboard/quotes/${revenue.quote_id}`} className="flex items-center justify-between gap-3 py-2 hover:underline">
+                        <span className="flex min-w-0 flex-col">
+                          <span className="break-words">
+                            #{formatQuoteNumber(revenue.quote_number)} · {revenue.quote_title ?? "Sem título"}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {formatDate(revenue.competence_date)} · {revenue.client_name} · cobrado {formatCents(revenue.amount_cents)}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end">
+                          <span className={`font-semibold tabular-nums ${tone}`}>{formatCents(result?.resultCents ?? revenue.amount_cents)}</span>
+                          <span className="text-xs text-muted-foreground">{result?.marginPercent === null || result === undefined ? "" : `margem ${result.marginPercent}%`}</span>
+                        </span>
+                      </Link>
+                    </li>
+                    );
+                  })}
+                </ul>
+              )}
             </CardContent>
           </Card>
+          </div>
         </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Resultado por serviço</CardTitle>
-            <CardDescription>Serviços fechados no mês, descontados os gastos ligados, as horas da equipe{TAX_UI_ENABLED ? " e o imposto estimado" : ""}. Meta de margem: {targetMarginPercent}%.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {overview.revenues.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Feche um orçamento aprovado para lançar o faturamento.</p>
-            ) : (
-              <ul className="flex flex-col divide-y text-sm">
-                {ranked.map((revenue) => {
-                  const result = results.get(revenue.quote_id);
-                  const tone = result?.status === "loss" ? "text-destructive" : result?.status === "low" ? "text-warning" : "text-success";
-                  return (
-                  <li key={revenue.id}>
-                    <Link href={`/dashboard/quotes/${revenue.quote_id}`} className="flex items-center justify-between gap-3 py-2 hover:underline">
-                      <span className="flex min-w-0 flex-col">
-                        <span className="break-words">
-                          #{formatQuoteNumber(revenue.quote_number)} · {revenue.quote_title ?? "Sem título"}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatDate(revenue.competence_date)} · {revenue.client_name} · cobrado {formatCents(revenue.amount_cents)}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end">
-                        <span className={`font-semibold tabular-nums ${tone}`}>{formatCents(result?.resultCents ?? revenue.amount_cents)}</span>
-                        <span className="text-xs text-muted-foreground">{result?.marginPercent === null || result === undefined ? "" : `margem ${result.marginPercent}%`}</span>
-                      </span>
-                    </Link>
-                  </li>
-                  );
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>Lançamentos de gasto</CardTitle>
@@ -328,7 +337,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             )}
           </CardContent>
         </Card>
-      </div>
+      </section>
     </div>
   );
 }

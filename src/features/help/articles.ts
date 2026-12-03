@@ -253,6 +253,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "dinheiro",
     summary: "Entenda cada número da tela do Financeiro.",
     steps: [
+      "A tela tem duas partes: Daqui para frente (a partir de hoje) e Mês escolhido, que muda com as setas.",
       "Faturado: o que foi vendido, pelos serviços fechados no mês.",
       "Recebido: o dinheiro que de fato entrou.",
       "Gastos: o que foi comprado no mês, pela data do gasto, mesmo o que ainda vai ser pago.",
