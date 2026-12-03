@@ -117,7 +117,7 @@ export function buildFinanceOverview(input: {
   };
 }
 
-export type FinanceOverview = ReturnType<typeof buildFinanceOverview> & { cashFlow?: CashFlow };
+export type FinanceOverview = ReturnType<typeof buildFinanceOverview> & { cashFlow?: CashFlow; projection?: Projection };
 
 export interface HomeFinance {
   /** Faturamento e gastos dos últimos 6 meses, do mais antigo ao atual. */
@@ -186,37 +186,67 @@ export const CASH_FLOW_WEEKS = 4;
  * para depois de hoje, como as recorrências geradas) e as recorrências que ainda vão ser geradas. O
  * atrasado fica à parte: não se sabe quando entra ou sai.
  */
-export function buildCashFlow(input: {
+type CashFlowInput = {
   today: string;
   open: Pick<Receivable, "due_date" | "amount_cents" | "fee_cents" | "received_on">[];
   payables: Outflow[];
   templates: ExpenseTemplate[];
-  weeks?: number;
-}) {
-  const { today, open, payables, templates, weeks = CASH_FLOW_WEEKS } = input;
-  const until = addDays(today, weeks * 7 - 1);
+};
+
+/** Mesma conta para semanas ou meses: o que entra e sai em cada período, e o acumulado desde hoje. */
+function cashFlowPeriods(input: CashFlowInput, periods: { start: string; end: string }[]) {
+  const { today, open, payables, templates } = input;
+  const until = periods[periods.length - 1].end;
   const pending = open.filter((item) => !item.received_on);
   const outgoing = [
     ...upcomingOutflows(payables, today, until).map((item) => ({ date: outflowDate(item), amount_cents: item.amount_cents })),
     ...projectRecurringDated(templates, today, until),
   ];
   let cumulative = 0;
-  const rows: CashFlowWeek[] = Array.from({ length: weeks }, (_, index) => {
-    const start = addDays(today, index * 7);
-    const end = addDays(start, 6);
+  const rows: CashFlowWeek[] = periods.map(({ start, end }) => {
     const inCents = pending.filter((item) => item.due_date >= start && item.due_date <= end).reduce((sum, item) => sum + expectedCents(item), 0);
     const outCents = outgoing.filter((item) => item.date >= start && item.date <= end).reduce((sum, item) => sum + item.amount_cents, 0);
     cumulative += inCents - outCents;
     return { start, end, inCents, outCents, netCents: inCents - outCents, cumulativeCents: cumulative };
   });
   return {
-    weeks: rows,
+    rows,
     overdueCents: pending.filter((item) => item.due_date < today).reduce((sum, item) => sum + expectedCents(item), 0),
-    inCents: rows.reduce((sum, week) => sum + week.inCents, 0),
-    outCents: rows.reduce((sum, week) => sum + week.outCents, 0),
+    inCents: rows.reduce((sum, row) => sum + row.inCents, 0),
+    outCents: rows.reduce((sum, row) => sum + row.outCents, 0),
   };
 }
 
+export function buildCashFlow(input: CashFlowInput & { weeks?: number }) {
+  const weeks = input.weeks ?? CASH_FLOW_WEEKS;
+  const { rows, ...totals } = cashFlowPeriods(
+    input,
+    Array.from({ length: weeks }, (_, index) => ({ start: addDays(input.today, index * 7), end: addDays(input.today, index * 7 + 6) })),
+  );
+  return { weeks: rows, ...totals };
+}
+
+export const PROJECTION_MONTHS = 6;
+
+/**
+ * Projeção mês a mês, com as mesmas regras das semanas: o mês atual conta de hoje até o fim dele; os
+ * seguintes, inteiros. Só o que já está lançado (parcelas a receber, contas a pagar e recorrências):
+ * serviço ainda não fechado não entra, porque não tem parcela.
+ */
+export function buildProjection(input: CashFlowInput & { months?: number }) {
+  const months = input.months ?? PROJECTION_MONTHS;
+  const first = `${input.today.slice(0, 7)}-01`;
+  const { rows, ...totals } = cashFlowPeriods(
+    input,
+    Array.from({ length: months }, (_, index) => {
+      const month = addMonths(first, index);
+      return { start: index === 0 ? input.today : month, end: addDays(addMonths(month, 1), -1) };
+    }),
+  );
+  return { months: rows, ...totals };
+}
+
+export type Projection = ReturnType<typeof buildProjection>;
 export type CashFlow = ReturnType<typeof buildCashFlow>;
 
 /**
@@ -295,7 +325,8 @@ export function createFinanceService(readers: FinanceReaders) {
       }
       const from = addMonths(month, -5);
       const to = addDays(addMonths(month, 1), -1);
-      const flowUntil = addDays(today, CASH_FLOW_WEEKS * 7 - 1);
+      // A projeção vai até o fim do 6º mês: cobre também as semanas do fluxo.
+      const flowUntil = addDays(addMonths(`${today.slice(0, 7)}-01`, PROJECTION_MONTHS), -1);
       // O pago vai até o fim da janela do fluxo: recorrências geradas já têm o pagamento marcado na data delas.
       const paidUntil = flowUntil > to ? flowUntil : to;
       const [revenues, expenses, openQuotes, received, open, templates, openPayables, paid] = await Promise.all([
@@ -311,6 +342,7 @@ export function createFinanceService(readers: FinanceReaders) {
       return {
         ...buildFinanceOverview({ month, today, revenues, expenses, openQuotes, received, open, paid }),
         cashFlow: buildCashFlow({ today, open, payables: [...openPayables, ...paid], templates }),
+        projection: buildProjection({ today, open, payables: [...openPayables, ...paid], templates }),
       };
     },
 

@@ -12,6 +12,7 @@ import { formatQuoteNumber } from "@/features/quotes/status";
 import { ReceivableList } from "@/features/receivables/components/receivable-list";
 import { ReportButton } from "@/features/reports/components/report-button";
 import { getExpenseService } from "@/server/finance";
+import { ProjectionCard } from "@/features/finance/components/projection-card";
 import { CashFlowCard } from "@/features/finance/components/cash-flow-card";
 import { addMonths, formatMonth, isValidDate } from "@/lib/calendar";
 import { formatDate, todayInTimezone } from "@/lib/dates";
@@ -128,6 +129,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </div>
 
       {overview.cashFlow ? <CashFlowCard flow={overview.cashFlow} /> : null}
+
+      {overview.projection ? <ProjectionCard projection={overview.projection} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Cada coluna estica o último cartão até a altura da outra: nada de vão entre os cartões. */}
