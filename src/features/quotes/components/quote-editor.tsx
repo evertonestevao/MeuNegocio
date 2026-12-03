@@ -88,8 +88,7 @@ export function QuoteEditor({
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      {/* Coluna principal estica até a altura da lateral e o último cartão ocupa o resto: sem vão embaixo. A lateral fica fixa ao rolar. */}
-      <div className="flex min-w-0 flex-col gap-4 lg:self-stretch lg:[&>[data-slot=card]:last-child]:flex-1">
+      <div className="flex min-w-0 flex-col gap-4">
         {state?.error ? (
           <Alert variant="destructive">
             <AlertDescription>{state.error}</AlertDescription>

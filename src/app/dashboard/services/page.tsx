@@ -89,7 +89,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           description={stage === "open" ? "Quando o cliente aprovar um orçamento, ele aparece aqui para você acompanhar." : "Os serviços concluídos e faturados aparecem aqui."}
         />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid items-start gap-3 lg:grid-cols-2">
           {items.map((item) => (
             <ServiceListItemCard
               key={item.quote.id}

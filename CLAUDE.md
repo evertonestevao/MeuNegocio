@@ -81,7 +81,6 @@ Ao criar um arquivo novo, pergunte: "isso é lógica de negócio (service), esta
 - Abas e sidebar leem a mesma lista (`nav-items.ts`): não duplicar itens de navegação
 - Tabelas devem ter modo alternativo em cards para telas pequenas
 - Tema dark/light via CSS variables; cor primária configurável em um único arquivo de tokens
-- Cartões lado a lado no computador terminam na mesma altura: sem vão vazio embaixo de um deles. Em grade, não use `items-start` entre cartões; numa coluna com vários cartões, o último ocupa o resto (`flex-1`). Exceção: a lateral fixa ao rolar (sticky), como a do editor de orçamento; nesse caso é a coluna principal que estica. No celular, um embaixo do outro, a regra não se aplica
 
 ## Documentação de funcionalidades
 

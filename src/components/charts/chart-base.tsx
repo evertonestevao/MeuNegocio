@@ -20,8 +20,6 @@ export interface ChartSeries {
   key: string;
   /** Rótulo exibido (default: a própria chave). */
   label?: string;
-  /** Cor fixa da série (um dos tokens), para a mesma medida ter a mesma cor em gráficos diferentes. */
-  color?: (typeof SERIES_TOKENS)[number];
 }
 
 /** Formatação serializável (usável a partir de Server Components). */
@@ -60,11 +58,6 @@ export function autoYAxisWidth(
 /** Tudo zero: o gráfico inventaria uma escala (R$ 1, R$ 2…). Só o zero no eixo. */
 export function allZero(data: Array<Record<string, unknown>>, series: ChartSeries[]): boolean {
   return data.every((row) => series.every((s) => !row[s.key]));
-}
-
-/** Cor da série: a fixada nela ou a da posição. */
-export function seriesColor(series: ChartSeries, index: number): string {
-  return series.color ?? SERIES_TOKENS[index];
 }
 
 export function normalizeSeriesList(

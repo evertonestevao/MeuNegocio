@@ -61,7 +61,7 @@ export function SupplierPanel({
         </span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="py-0">
           <CardHeader className="pt-4">
             <CardTitle>Quanto foi para cada fornecedor</CardTitle>
