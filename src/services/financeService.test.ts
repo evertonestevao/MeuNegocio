@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActorContext } from "@/server/actor";
 import type { QuoteListItem, VisitListItem } from "@/types/database";
 import type { Expense, ExpenseTemplate, PayableItem, Receivable, RevenueListItem } from "@/types/finance";
-import { buildCashFlow, buildFinanceOverview, buildForecast, buildWeekLoad, createFinanceService, percentChange, projectUngeneratedRecurring, type FinanceReaders } from "./financeService";
+import { buildCashFlow, buildProjection, buildFinanceOverview, buildForecast, buildWeekLoad, createFinanceService, percentChange, projectUngeneratedRecurring, type FinanceReaders } from "./financeService";
 
 const OWNER: ActorContext = { companyId: "co", role: "owner" };
 const MEMBER: ActorContext = { companyId: "co", role: "member" };
@@ -293,3 +293,33 @@ describe("caixa do mês: recebido − pago", () => {
     expect(overview.cashCents).toBe(-800);
   });
 });
+
+describe("projeção dos próximos 6 meses", () => {
+  const parcel = (due_date: string, amount_cents: number, fee_cents = 0) => ({ due_date, amount_cents, fee_cents, received_on: null });
+  const rent = { id: "t", description: "Aluguel", category_id: "c", category_name: "C", amount_cents: 1_000, employee_id: null, day_of_month: 10, starts_on: "2026-01-01", ends_on: "2027-02-28", active: true } as unknown as ExpenseTemplate;
+
+  it("mês atual de hoje até o fim, os outros inteiros; recebimentos sem a taxa, gastos com recorrências futuras", () => {
+    const projection = buildProjection({
+      today: "2026-12-03",
+      open: [parcel("2026-11-30", 500), parcel("2026-12-20", 3_000, 100), parcel("2027-01-15", 2_000), parcel("2027-05-31", 700), parcel("2027-06-01", 9_999), { ...parcel("2026-12-10", 50), received_on: "2026-12-01" }],
+      payables: [{ due_date: "2026-12-05", paid_on: null, amount_cents: 800 }, { due_date: "2026-12-01", paid_on: "2026-12-01", amount_cents: 77 }, { due_date: "2027-03-10", paid_on: null, amount_cents: 4_000 }],
+      templates: [rent],
+    });
+    expect(projection.months.map((month) => [month.start, month.end, month.inCents, month.outCents, month.cumulativeCents])).toEqual([
+      ["2026-12-03", "2026-12-31", 2_900, 800, 2_100],
+      ["2027-01-01", "2027-01-31", 2_000, 1_000, 3_100],
+      ["2027-02-01", "2027-02-28", 0, 1_000, 2_100],
+      ["2027-03-01", "2027-03-31", 0, 4_000, -1_900],
+      ["2027-04-01", "2027-04-30", 0, 0, -1_900],
+      ["2027-05-01", "2027-05-31", 700, 0, -1_200],
+    ]);
+    // Atrasado à parte; o que vence depois do 6º mês, o já recebido e o já pago ficam fora.
+    expect(projection).toMatchObject({ overdueCents: 500, inCents: 5_600, outCents: 6_800 });
+  });
+
+  it("as 4 semanas continuam iguais", () => {
+    const flow = buildCashFlow({ today: "2026-12-03", open: [parcel("2026-12-09", 100)], payables: [], templates: [] });
+    expect(flow.weeks.map((week) => [week.start, week.end, week.inCents])).toEqual([["2026-12-03", "2026-12-09", 100], ["2026-12-10", "2026-12-16", 0], ["2026-12-17", "2026-12-23", 0], ["2026-12-24", "2026-12-30", 0]]);
+  });
+});
+

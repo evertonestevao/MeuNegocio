@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-03 (serviço mostra planejado e realizado lado a lado)
+**Última atualização:** 2026-12-03 (Financeiro com projeção dos próximos 6 meses)
 
 ## Sumário
 
@@ -637,6 +637,7 @@ Tela em `/dashboard/finance`, só para owner e admin.
 | **Serviços fechados antes** | Viraram uma parcela única, recebida na data de competência: nenhum valor mudou. |
 | **Últimos 6 meses** | Gráfico de faturado, recebido e gastos e, logo abaixo, "Mês a mês" com faturado, recebido, pago e caixa (recebido − pago) de cada mês (do mais recente ao mais antigo; tocar no mês abre esse mês). No computador fica sempre aberto; no celular, recolhido em "Ver mês a mês". |
 | **Próximas 4 semanas** (fluxo de caixa) | A partir de hoje, semana a semana: entra o que vence das parcelas a receber (já sem a taxa do cartão), sai o que vence das contas a pagar (parcelas ainda não pagas), as recorrências já geradas com data de amanhã em diante e as dos meses ainda não gerados. O que já foi pago não entra: esse dinheiro já saiu. Mostra o que entra, o que sai, o resultado da semana e o acumulado, mais o total das 4 semanas. Não conta o saldo que já está no banco, e diz isso. O atrasado fica fora das semanas, citado à parte; se o acumulado fica negativo, avisa até quando sai mais do que entra. |
+| **Próximos 6 meses** (projeção, ao lado de "Últimos 6 meses") | Gráfico com duas barras por mês, **Recebimentos** (parcelas a receber, já sem a taxa do cartão) e **Gastos** (contas a pagar e recorrentes, inclusive dos meses ainda não gerados), pelo vencimento, nas mesmas cores do gráfico dos últimos meses. Abaixo, a tabela mês a mês com o **saldo** (recebimentos − gastos, somados desde hoje) e o aviso quando ele fica negativo. Mesmas regras das 4 semanas: o mês atual conta de hoje até o fim; o que já foi pago ou recebido não entra; o atrasado fica à parte; serviço ainda não fechado não entra, porque não tem parcela. Não conta o saldo do banco. |
 | **Gastos por categoria** | Só do mês escolhido, da maior para a menor. |
 | **Previsão** | Aprovados a fechar e enviados aguardando resposta. Fica separada e não entra no saldo. |
 | **Listas** | Orçamentos fechados e lançamentos de gasto do mês. |

@@ -12,6 +12,7 @@ import { formatQuoteNumber } from "@/features/quotes/status";
 import { ReceivableList } from "@/features/receivables/components/receivable-list";
 import { ReportButton } from "@/features/reports/components/report-button";
 import { getExpenseService } from "@/server/finance";
+import { ProjectionTable } from "@/features/finance/components/projection-table";
 import { CashFlowCard } from "@/features/finance/components/cash-flow-card";
 import { addMonths, formatMonth, isValidDate } from "@/lib/calendar";
 import { formatDate, todayInTimezone } from "@/lib/dates";
@@ -129,8 +130,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
       {overview.cashFlow ? <CashFlowCard flow={overview.cashFlow} /> : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Cada coluna estica o último cartão até a altura da outra: nada de vão entre os cartões. */}
+      {/* Passado e futuro lado a lado: o que aconteceu e o que já está lançado para os próximos meses. */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
           <BarChartCard
             title="Últimos 6 meses"
@@ -160,36 +161,57 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             </div>
           </details>
         </div>
+        {overview.projection ? (
+          <BarChartCard
+            title="Próximos 6 meses"
+            description="O que está lançado para receber e para pagar, pelo vencimento."
+            data={overview.projection.months.map((item) => ({
+              mes: formatMonth(item.start).slice(0, 3),
+              recebimentos: item.inCents / 100,
+              gastos: item.outCents / 100,
+            }))}
+            xKey="mes"
+            series={[
+              // Mesmas cores do gráfico ao lado: recebido em verde-água, gastos em laranja.
+              { key: "recebimentos", label: "Recebimentos", color: "var(--chart-3)" },
+              { key: "gastos", label: "Gastos", color: "var(--chart-2)" },
+            ]}
+            valueFormat={{ style: "currency", currency: "BRL", maximumFractionDigits: 0 }}
+          >
+            <ProjectionTable projection={overview.projection} />
+          </BarChartCard>
+        ) : null}
+      </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle>Contas a receber</CardTitle>
-              <Link href="/dashboard/finance/recebimentos" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary hover:underline">
-                Ver todas
-              </Link>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <span>
-                  A receber <strong className="tabular-nums">{formatCents(overview.receivables.openCents)}</strong>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle>Contas a receber</CardTitle>
+            <Link href="/dashboard/finance/recebimentos" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary hover:underline">
+              Ver todas
+            </Link>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span>
+                A receber <strong className="tabular-nums">{formatCents(overview.receivables.openCents)}</strong>
+              </span>
+              {overview.receivables.overdueCents > 0 ? (
+                <span className="text-destructive">
+                  Atrasado <strong className="tabular-nums">{formatCents(overview.receivables.overdueCents)}</strong>
                 </span>
-                {overview.receivables.overdueCents > 0 ? (
-                  <span className="text-destructive">
-                    Atrasado <strong className="tabular-nums">{formatCents(overview.receivables.overdueCents)}</strong>
-                  </span>
-                ) : null}
-              </p>
-              <ReceivableList
-                items={overview.receivables.upcoming}
-                today={today}
-                companyName={active.name}
-                reminderPhone={reminderPhone}
-                empty="Nada atrasado nem vencendo nos próximos 30 dias."
-              />
-            </CardContent>
-          </Card>
-
+              ) : null}
+            </p>
+            <ReceivableList
+              items={overview.receivables.upcoming}
+              today={today}
+              companyName={active.name}
+              reminderPhone={reminderPhone}
+              empty="Nada atrasado nem vencendo nos próximos 30 dias."
+            />
+          </CardContent>
+        </Card>
+        <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Gastos por categoria</CardTitle>

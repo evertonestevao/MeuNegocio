@@ -17,7 +17,7 @@ import {
   ChartLegend,
   normalizeSeriesList,
   resolveFormatter,
-  SERIES_TOKENS,
+  seriesColor,
   type ChartSeries,
   type ValueFormat,
 } from "./chart-base";
@@ -43,6 +43,8 @@ export interface BarChartCardProps {
   yAxisWidth?: number;
   /** Contagens: o eixo não mostra frações como 0,5 visita. */
   integerValues?: boolean;
+  /** Conteúdo logo abaixo do gráfico, no mesmo cartão (ex.: a tabela dos valores). */
+  children?: React.ReactNode;
 }
 
 export function BarChartCard(props: BarChartCardProps) {
@@ -65,7 +67,7 @@ export function BarChartCard(props: BarChartCardProps) {
       <CardContent className="flex flex-col gap-3">
         {series.length >= 2 ? (
           <ChartLegend
-            items={series.map((s, i) => ({ label: s.label ?? s.key, color: SERIES_TOKENS[i] }))}
+            items={series.map((s, i) => ({ label: s.label ?? s.key, color: seriesColor(s, i) }))}
           />
         ) : null}
 
@@ -100,7 +102,7 @@ export function BarChartCard(props: BarChartCardProps) {
                         <p key={String(entry.dataKey)} className="flex items-center gap-1.5">
                           <span
                             className="inline-block size-2 rounded-full"
-                            style={{ backgroundColor: SERIES_TOKENS[i] }}
+                            style={{ backgroundColor: series[i] ? seriesColor(series[i], i) : undefined }}
                             aria-hidden
                           />
                           <span className="text-muted-foreground">
@@ -120,7 +122,7 @@ export function BarChartCard(props: BarChartCardProps) {
                   key={s.key}
                   dataKey={s.key}
                   name={s.label ?? s.key}
-                  fill={SERIES_TOKENS[i]}
+                  fill={seriesColor(s, i)}
                   // topo arredondado ancorado na baseline; barras finas
                   radius={[4, 4, 0, 0]}
                   maxBarSize={32}
@@ -130,6 +132,7 @@ export function BarChartCard(props: BarChartCardProps) {
             </BarChart>
           </ResponsiveContainer>
         </div>
+        {props.children}
         <p id={chartId} className="sr-only">
           {title}. Gráfico de barras com {series.length} série
           {series.length === 1 ? "" : "s"}: {series.map((s) => s.label ?? s.key).join(", ")}.
