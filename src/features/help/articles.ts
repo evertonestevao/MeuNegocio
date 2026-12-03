@@ -253,12 +253,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "dinheiro",
     summary: "Entenda cada número da tela do Financeiro.",
     steps: [
-      "A tela tem duas partes: Daqui para frente (a partir de hoje) e Mês escolhido, que muda com as setas.",
+      "A tela tem duas abas: Agora, com o mês das setas, e Futuro, com o que vem a partir de hoje.",
       "Faturado: o que foi vendido, pelos serviços fechados no mês.",
       "Recebido: o dinheiro que de fato entrou.",
       "Gastos: o que foi comprado no mês, pela data do gasto, mesmo o que ainda vai ser pago.",
       "Caixa do mês: o que entrou menos o que foi pago no mês.",
-      "Próximas 4 semanas: o que vai entrar e sair, semana a semana.",
+      "Na aba Futuro, Próximas 4 semanas: o que vai entrar e sair, semana a semana.",
       "Próximos 6 meses: recebimentos e gastos já lançados, mês a mês, e o saldo que vai sobrando.",
     ],
     tips: [

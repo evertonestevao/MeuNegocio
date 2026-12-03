@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-03 (Financeiro separado em "Daqui para frente" e "Mês escolhido", com projeção de 6 meses)
+**Última atualização:** 2026-12-03 (Financeiro em abas Agora e Futuro, com projeção de 6 meses)
 
 ## Sumário
 
@@ -620,7 +620,7 @@ Código: `src/services/expenseService.ts`, `src/lib/payables.ts`, `src/server/ac
 
 ## 24. Financeiro
 
-Tela em `/dashboard/finance`, só para owner e admin, em duas partes. **Daqui para frente** ("a partir de hoje", com a data; não muda com o mês escolhido): Próximas 4 semanas, Próximos 6 meses, Contas a receber e Previsão. **Mês escolhido** (as setas ficam logo acima e mudam tudo dessa parte): os cartões de faturado, recebido, gastos e caixa, Últimos 6 meses, Mês a mês, Gastos por categoria, Resultado por serviço e Lançamentos de gasto. O botão Relatório fica no topo.
+Tela em `/dashboard/finance`, só para owner e admin, em duas abas, com o botão Relatório no topo. **Agora** (padrão), com as setas do mês: os cartões de faturado, recebido, gastos e caixa, Últimos 6 meses, Mês a mês, Contas a receber, Gastos por categoria, Resultado por serviço e Lançamentos de gasto. **Futuro** (a partir de hoje, com a data; as setas não se aplicam): Próximas 4 semanas, Próximos 6 meses e Previsão dos orçamentos. A aba fica no endereço (`?aba=futuro`).
 
 | Função | Regras |
 |---|---|
