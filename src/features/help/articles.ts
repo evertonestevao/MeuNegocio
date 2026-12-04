@@ -324,7 +324,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "conta",
     summary: "Próxima cobrança, troca de plano, cancelamento e a fidelidade do plano anual.",
     steps: [
-      "Abra Configurações › Assinatura (só o proprietário). No topo aparecem o plano, a próxima cobrança e, no anual, qual parcela é.",
+      "Abra Configurações › Assinatura (só o proprietário). No topo aparecem o plano, a data e o valor da próxima cobrança e, no anual, qual parcela é.",
       "Para mudar de plano, escolha um dos planos da lista e toque em Trocar no fim do período. Até a data da troca, nada muda.",
       "No plano anual, a troca vale no fim do ciclo de 12 meses. O cartão é o mesmo: só o valor muda.",
       "Para cancelar, toque em Quero cancelar minha assinatura, escolha o motivo, marque que entendeu e toque em Confirmar cancelamento.",

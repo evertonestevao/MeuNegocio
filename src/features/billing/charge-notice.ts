@@ -46,5 +46,5 @@ export function nextChargeNotice(
     if (left === 0) return `Próxima cobrança em ${date}, que abre um novo ciclo de ${termPayments} meses.`;
     return `Próxima cobrança em ${date}: parcela ${termPayments - left + 1} de ${termPayments}. O ciclo vai até ${day(subscription.term_ends_at)} e renova sozinho.`;
   }
-  return `Próxima cobrança em ${date}.`;
+  return `Próxima cobrança em ${date}, de ${formatCents(installmentCents)}.`;
 }

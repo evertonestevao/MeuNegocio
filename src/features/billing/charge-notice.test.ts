@@ -21,8 +21,8 @@ describe("próxima cobrança", () => {
     expect(text(nextChargeNotice({ ...base, term_ends_at: "2027-11-13T00:00:00Z" }, 32_990, 12))).toContain("de R$ 329,90");
   });
 
-  it("assinatura ativa mostra a data da próxima cobrança", () => {
-    expect(nextChargeNotice({ ...base, status: "active" }, 37_990)).toBe("Próxima cobrança em 13/11/2026.");
+  it("assinatura ativa mostra a data e o valor da próxima cobrança", () => {
+    expect(text(nextChargeNotice({ ...base, status: "active" }, 37_990))).toBe("Próxima cobrança em 13/11/2026, de R$ 379,90.");
   });
 
   it("plano em ciclo mostra a parcela que vem e até quando vai o ciclo", () => {
