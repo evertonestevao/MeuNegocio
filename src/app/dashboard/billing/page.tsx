@@ -223,7 +223,8 @@ export default async function BillingPage() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {plansToShow.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {plansToShow.map((plan) => {
           // No teste grátis, o plano em teste ainda pode ser assinado.
           const isCurrent = currentPlan?.id === plan.id && !inTrial;
@@ -277,7 +278,8 @@ export default async function BillingPage() {
             </Card>
           );
         })}
-      </div>
+        </div>
+      ) : null}
 
       {hasActiveSubscription ? (
         <Card>
