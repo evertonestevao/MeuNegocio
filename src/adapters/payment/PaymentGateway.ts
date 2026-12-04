@@ -3,8 +3,6 @@ import type {
   CreateCheckoutParams,
   ExtraSeatsUpdate,
   NormalizedPaymentEvent,
-  RenewSubscriptionParams,
-  RenewedSubscription,
   WebhookRequest,
 } from "@/types/billing";
 
@@ -56,10 +54,16 @@ export interface PaymentGateway {
   syncExtraSeats(update: ExtraSeatsUpdate): Promise<void>;
 
   /**
-   * Renova um termo recorrente (ex.: anual em 12x) criando o próximo termo com o
-   * cartão já tokenizado, sem o cliente pagar de novo. Gateways sem termo fixo
-   * (renovação nativa infinita) podem lançar "not_implemented" — o fluxo só chama
-   * quando o evento normalizado pede renovação (termRenewal).
+   * Muda o valor mensal da assinatura (troca de plano), inclusive na cobrança já gerada e ainda não
+   * paga. O cartão e as datas continuam os mesmos; o que já foi pago não muda. `externalReference`
+   * ("<companyId>:<planId>") passa a apontar para o plano novo nos eventos seguintes.
    */
-  renewSubscription(params: RenewSubscriptionParams): Promise<RenewedSubscription>;
+  changeSubscriptionValue(externalSubscriptionId: string, valueCents: number, externalReference: string): Promise<void>;
+
+  /**
+   * Data final das cobranças (YYYY-MM-DD): a assinatura para depois da cobrança que vence até ela.
+   * Plano em ciclo cancelado no meio (fidelidade): as parcelas restantes seguem até lá. null tira a
+   * data final (a renovação volta).
+   */
+  setSubscriptionEndDate(externalSubscriptionId: string, endDate: string | null): Promise<void>;
 }

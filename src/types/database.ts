@@ -433,11 +433,14 @@ export interface Subscription {
   /** Preços do plano na contratação, gravados pelo banco: editar o plano não os altera. */
   contracted_price_cents: number;
   contracted_extra_seat_price_cents: number;
-  /** false: compra parcelada, sem renovação. Vale até current_period_end. */
+  /**
+   * false: não renova. Vale até current_period_end. Na compra parcelada antiga, o período não muda; no plano
+   * em ciclo com a renovação desligada (term_ends_at preenchido), as parcelas seguem até o fim do ciclo.
+   */
   renews: boolean;
   /** Gateway que criou a assinatura (asaas, stripe...). Suporte a multigateway. */
   gateway_provider: string | null;
-  /** Token do cartão no gateway (creditCardToken no Asaas) para renovar sem nova entrada de cartão. */
+  /** Legado: token do cartão da renovação antiga. Não é mais gravado (a assinatura no gateway não acaba). */
   payment_method_token: string | null;
   /** Ids dos termos já encerrados no gateway (renovados). Evento de termo encerrado é ignorado. */
   ended_external_ids: string[];
@@ -445,6 +448,8 @@ export interface Subscription {
   scheduled_plan_id: string | null;
   scheduled_change_at: string | null;
   scheduled_external_subscription_id: string | null;
+  /** Fim do ciclo contratado (plano em parcelas, com fidelidade). Nulo no mensal. */
+  term_ends_at: string | null;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;

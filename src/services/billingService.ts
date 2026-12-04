@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import type { PaymentGateway } from "@/adapters/payment/PaymentGateway";
-import type { NormalizedPaymentEvent, RenewedSubscription } from "@/types/billing";
+import type { NormalizedPaymentEvent } from "@/types/billing";
 import type { Plan, Subscription } from "@/types/database";
 import { isBetterPlanForOwner, isNoChargePlan, planMonthlyCents, planTermPayments } from "@/config/planFeatures";
 
@@ -124,6 +124,90 @@ export function hasPlanAccess(subscription: Subscription, now: Date = new Date()
   return subscription.renews || withinPeriod;
 }
 
+/* -------------------------------------------------------------------------------------------------
+ * Plano em ciclo (anual em 12x, semestral, trimestral) com fidelidade.
+ *
+ * No gateway, a assinatura é mensal e sem fim; o ciclo contratado é do sistema (term_ends_at). Cada
+ * parcela paga estende o acesso por um mês (como no mensal). A parcela que começa depois do fim do
+ * ciclo abre o ciclo seguinte (renovação). Cancelar no meio do ciclo só desliga a renovação: o gateway
+ * ganha uma data final e as parcelas restantes seguem até o fim do ciclo, com acesso até lá.
+ * ------------------------------------------------------------------------------------------------- */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** O Stripe cobra o ciclo de forma nativa (preço anual): o ciclo do sistema não se aplica a ele. */
+const NATIVE_CYCLE_GATEWAYS: ReadonlySet<string> = new Set(["stripe"]);
+/** Folga nas datas do ciclo: o vencimento no gateway pode cair alguns dias antes ou depois (dia 31, ajuste de mês). */
+const TERM_SLACK_MS = 7 * DAY_MS;
+/** Duração média de um mês, para contar parcelas entre duas datas. */
+const MONTH_MS = 30.44 * DAY_MS;
+
+/** A mesma data `months` meses depois (ou antes), limitada ao último dia do mês: 31/01 + 1 = 28/02. */
+export function addMonths(iso: string, months: number): string {
+  const date = new Date(iso);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.toISOString();
+}
+
+/** `iso` já chegou em `limit` (com a folga de dias do gateway)? */
+function reached(iso: string | null, limit: string): boolean {
+  return iso !== null && Date.parse(iso) >= Date.parse(limit) - TERM_SLACK_MS;
+}
+
+/** A assinatura cobra todo mês no gateway: mensal, em ciclo, ou em ciclo com a renovação desligada (até o fim dele). */
+export function chargesMonthly(subscription: Pick<Subscription, "renews" | "term_ends_at">): boolean {
+  return subscription.renews || Boolean(subscription.term_ends_at);
+}
+
+/** Parcelas do ciclo ainda a cobrar depois do período já pago (0 = a última já foi paga, ou não é plano em ciclo). */
+export function remainingInstallments(subscription: Pick<Subscription, "term_ends_at" | "current_period_end">): number {
+  if (!subscription.term_ends_at || !subscription.current_period_end) return 0;
+  const left = Date.parse(subscription.term_ends_at) - Date.parse(subscription.current_period_end);
+  return Math.max(0, Math.round(left / MONTH_MS));
+}
+
+/**
+ * Cancelar agora tem fidelidade? Só no plano em ciclo já cobrado (fora do teste) e com parcelas a vencer.
+ * No teste nada foi cobrado; depois da última parcela, o ciclo já está pago: nos dois casos, cancela na hora.
+ */
+export function hasCommitment(subscription: Pick<Subscription, "status" | "renews" | "term_ends_at" | "current_period_end">): boolean {
+  return (
+    subscription.renews &&
+    Boolean(subscription.term_ends_at) &&
+    (subscription.status === "active" || subscription.status === "past_due") &&
+    remainingInstallments(subscription) > 0
+  );
+}
+
+/** Plano em ciclo com a renovação desligada que ainda não acabou (as parcelas restantes seguem). */
+export function isEndingAtTermEnd(subscription: Pick<Subscription, "status" | "renews" | "term_ends_at" | "external_subscription_id">, now: Date = new Date()): boolean {
+  return (
+    !subscription.renews &&
+    Boolean(subscription.external_subscription_id) &&
+    (subscription.status === "active" || subscription.status === "past_due") &&
+    Boolean(subscription.term_ends_at) &&
+    Date.parse(subscription.term_ends_at!) > now.getTime()
+  );
+}
+
+/** Data final das cobranças no gateway para parar no fim do ciclo: entre a última parcela e a primeira do ciclo seguinte. */
+export function chargesEndDate(termEndsAt: string): string {
+  return new Date(Date.parse(termEndsAt) - 15 * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Valor mensal cobrado no gateway: a parcela do plano (total ÷ parcelas) e os membros extras. */
+export function gatewayMonthlyCents(
+  plan: Pick<Plan, "billing_interval" | "term_payments" | "price_cents">,
+  priceCents: number,
+  extraSeatPriceCents: number,
+  extraSeats: number,
+): number {
+  return planMonthlyCents(plan, priceCents) + extraSeats * planMonthlyCents(plan, extraSeatPriceCents);
+}
+
 /**
  * Empresa e plano do evento só valem com ids no formato do banco (uuid). Referência mal formada
  * (digitada à mão no gateway, de teste ou de outro sistema) vira "sem empresa": o evento é
@@ -184,6 +268,21 @@ export function createBillingService(repo: BillingRepository) {
   }
 
   /**
+   * Fim do ciclo depois de um período que começa em `periodStart`. Plano mensal: sem ciclo. Plano em
+   * ciclo: o primeiro começa aqui (assinatura nova no sistema ou troca de plano que entra agora); a
+   * parcela que começa no fim do ciclo abre o seguinte, se a renovação está ligada. Repetir o evento não
+   * avança de novo: a parcela já não começa no fim do ciclo novo.
+   */
+  async function nextTermEnd(existing: Subscription, planId: string, periodStart: string, switchNow: boolean): Promise<string | null> {
+    const plan = await repo.getPlanById(planId);
+    const termPayments = plan ? planTermPayments(plan) : 1;
+    if (termPayments <= 1) return null;
+    if (switchNow || !existing.term_ends_at) return addMonths(periodStart, termPayments);
+    if (existing.renews && reached(periodStart, existing.term_ends_at)) return addMonths(existing.term_ends_at, termPayments);
+    return existing.term_ends_at;
+  }
+
+  /**
    * Aplica um evento normalizado de webhook à tabela subscriptions.
    * Idempotente por externalSubscriptionId: evento repetido só re-grava o
    * mesmo estado. Chamado apenas no servidor (service_role), pois webhook
@@ -219,6 +318,10 @@ export function createBillingService(repo: BillingRepository) {
       if (previous) {
         await repo.updateSubscription(previous.id, { deleted_at: new Date().toISOString() });
       }
+      // Plano em ciclo: o primeiro ciclo começa na primeira cobrança (no fim do teste, se houver).
+      const plan = NATIVE_CYCLE_GATEWAYS.has(event.gateway) ? null : await repo.getPlanById(event.planId);
+      const termPayments = plan ? planTermPayments(plan) : 1;
+      const firstCharge = event.trialEndsAt ?? event.currentPeriodStart ?? new Date().toISOString();
       await repo.insertSubscription({
         company_id: event.companyId,
         plan_id: event.planId,
@@ -230,9 +333,8 @@ export function createBillingService(repo: BillingRepository) {
         current_period_end: event.currentPeriodEnd,
         cancel_at_period_end: event.cancelAtPeriodEnd,
         renews: !event.nonRenewing,
-        // Multigateway + renovação do termo anual (token do cartão).
+        term_ends_at: termPayments > 1 && !event.nonRenewing ? addMonths(firstCharge, termPayments) : null,
         gateway_provider: event.gatewayProvider ?? event.gateway,
-        payment_method_token: event.paymentMethodToken ?? previous?.payment_method_token ?? null,
         // O termo anterior acabou: evento dele, daqui em diante, é ignorado (inclui o que foi trocado de plano).
         ended_external_ids: previous
           ? [...(previous.ended_external_ids ?? []), ...(previous.external_subscription_id ? [previous.external_subscription_id] : [])]
@@ -241,9 +343,10 @@ export function createBillingService(repo: BillingRepository) {
       return {};
     }
 
-    // Cada parcela confirmada chega como um evento: o período é o da compra e não muda, e
-    // parcela atrasada que chega depois de um estorno não reabre o acesso.
-    if (!existing.renews && (event.type === "subscription.activated" || event.type === "subscription.updated")) {
+    // Compra parcelada antiga (sem ciclo no sistema): cada parcela confirmada chega como um evento, o
+    // período é o da compra e não muda, e parcela atrasada que chega depois de um estorno não reabre o
+    // acesso. O plano em ciclo com a renovação desligada segue a regra normal: cada parcela paga estende.
+    if (!existing.renews && !existing.term_ends_at && (event.type === "subscription.activated" || event.type === "subscription.updated")) {
       if (existing.status === "past_due") await repo.updateSubscription(existing.id, { status: "active" });
       return {};
     }
@@ -257,11 +360,21 @@ export function createBillingService(repo: BillingRepository) {
           event.currentPeriodEnd !== null &&
           existing.current_period_end !== null &&
           new Date(event.currentPeriodEnd) < new Date(existing.current_period_end);
+        // Período novo que começa: pode trazer a troca de plano agendada e abrir o ciclo seguinte.
+        const periodStart = olderPeriod ? null : event.currentPeriodStart;
+        const switchNow =
+          existing.scheduled_plan_id !== null && existing.scheduled_change_at !== null && reached(periodStart, existing.scheduled_change_at);
+        // Com troca agendada ainda por vir, o plano é o atual (a referência do gateway pode já apontar o novo).
+        const planId = switchNow ? existing.scheduled_plan_id! : existing.scheduled_plan_id ? existing.plan_id : (event.planId ?? existing.plan_id);
+        const term =
+          periodStart && !NATIVE_CYCLE_GATEWAYS.has(event.gateway) ? await nextTermEnd(existing, planId, periodStart, switchNow) : existing.term_ends_at;
         await repo.updateSubscription(existing.id, {
           // Teste em andamento (trialEndsAt) segue "em teste"; evento duplicado de
           // cobrança criada não antecipa a ativação. Sem teste, fica ativa.
           status: event.trialEndsAt ? "trialing" : "active",
-          plan_id: event.planId ?? existing.plan_id,
+          plan_id: planId,
+          term_ends_at: term,
+          ...(switchNow ? { scheduled_plan_id: null, scheduled_change_at: null, scheduled_external_subscription_id: null } : {}),
           ...(olderPeriod
             ? {}
             : {
@@ -269,8 +382,6 @@ export function createBillingService(repo: BillingRepository) {
                 current_period_end: event.currentPeriodEnd ?? existing.current_period_end,
               }),
           cancel_at_period_end: event.cancelAtPeriodEnd,
-          // Cartão vem com o pagamento; evento sem ele não apaga o que já está guardado.
-          ...(event.paymentMethodToken ? { payment_method_token: event.paymentMethodToken } : {}),
         });
         break;
       }
@@ -303,14 +414,15 @@ export function createBillingService(repo: BillingRepository) {
 
     const subscription = await repo.findSubscriptionByExternalId(event.externalSubscriptionId);
     if (!subscription) return {};
-    if (subscription.renews) {
+    const monthly = chargesMonthly(subscription);
+    if (monthly) {
       if (!event.currentPeriodStart || !subscription.current_period_start) return {};
       if (new Date(event.currentPeriodStart) < new Date(subscription.current_period_start)) return {};
     }
 
     // Antes de gravar: se o gateway falhar, o webhook é reenviado e tenta de novo.
     // Assinatura já cancelada não tem mais o que parar no gateway.
-    if (subscription.renews && subscription.status !== "canceled") {
+    if (monthly && subscription.status !== "canceled") {
       if (!gateway) throw new AppError("payment_error", "Estorno sem gateway para encerrar a assinatura");
       await gateway.cancelSubscription(event.externalSubscriptionId);
     }
@@ -361,17 +473,22 @@ export function createBillingService(repo: BillingRepository) {
     const subscription = await repo.getActiveSubscription(companyId);
     if (
       subscription &&
-      subscription.renews &&
+      chargesMonthly(subscription) &&
       ACCESS_STATUSES.has(subscription.status) &&
       subscription.external_subscription_id
     ) {
-      await gateway.syncExtraSeats({
-        externalSubscriptionId: subscription.external_subscription_id,
-        quantity: usage.extraSeats,
-        unitPriceCents: subscription.contracted_extra_seat_price_cents,
-        basePriceCents: subscription.contracted_price_cents,
-        externalPriceId: extraSeatExternalPriceId,
-      });
+      // O gateway cobra por mês: no plano em ciclo, a parcela (total ÷ parcelas). Com troca de plano já
+      // aplicada no gateway, o valor que vale é o do plano novo.
+      const billed = await billedPlan(subscription);
+      if (billed) {
+        await gateway.syncExtraSeats({
+          externalSubscriptionId: subscription.external_subscription_id,
+          quantity: usage.extraSeats,
+          unitPriceCents: planMonthlyCents(billed.plan, billed.extraSeatCents),
+          basePriceCents: planMonthlyCents(billed.plan, billed.priceCents),
+          externalPriceId: extraSeatExternalPriceId,
+        });
+      }
     }
     return usage;
   }
@@ -429,98 +546,57 @@ export function createBillingService(repo: BillingRepository) {
     });
   }
 
-  /**
-   * Renovação de termo (anual em N parcelas): aponta a assinatura para o novo termo criado
-   * no gateway, estendendo o período. Mesma linha (mantém company/plan/preço
-   * contratado e o token); o termo antigo no gateway se encerra sozinho. Um evento
-   * duplicado do termo antigo não acha mais esta linha (id já trocado), então não
-   * renova de novo.
-   */
-  async function applyRenewal(
-    oldExternalSubscriptionId: string,
-    renewed: RenewedSubscription,
-    newPlanId?: string,
-  ): Promise<void> {
-    const existing = await repo.findSubscriptionByExternalId(oldExternalSubscriptionId);
-    if (!existing) return;
-    await repo.updateSubscription(existing.id, {
-      status: "active",
-      external_subscription_id: renewed.externalSubscriptionId,
-      // O termo que acabou entra na lista: evento dele, daqui em diante, é ignorado.
-      ended_external_ids: [...(existing.ended_external_ids ?? []), oldExternalSubscriptionId],
-      current_period_start: new Date().toISOString(),
-      current_period_end: renewed.currentPeriodEnd ?? existing.current_period_end,
-      renews: true,
-      // Troca agendada que entra agora: o plano muda e o agendamento some.
-      ...(newPlanId ? { plan_id: newPlanId, scheduled_plan_id: null, scheduled_change_at: null, scheduled_external_subscription_id: null } : {}),
-    });
+  /** A troca agendada já foi aplicada no gateway (o valor cobrado já é o do plano novo)? */
+  function switchAppliedInGateway(subscription: Subscription, current: Plan): boolean {
+    if (!subscription.scheduled_plan_id) return false;
+    // Mensal: o valor muda quando a troca é agendada. Em ciclo: quando a última parcela é paga.
+    if (planTermPayments(current) === 1 || !subscription.term_ends_at) return true;
+    return reached(subscription.current_period_end, subscription.term_ends_at);
   }
 
-  /**
-   * Renovação do termo (anual em N parcelas): quando o evento traz `termRenewal`, a última parcela do
-   * termo foi paga. Cria o próximo termo no gateway com o cartão guardado (sem o cliente pagar ou
-   * digitar nada) e aponta a assinatura para ele. Devolve se renovou.
-   *
-   * O id do evento é o do termo que ACABOU. Depois de renovar, a linha passa a apontar para o termo
-   * novo, então um evento repetido do termo velho (ex.: PAYMENT_RECEIVED depois do CONFIRMED) não
-   * acha a linha e não renova de novo: sem isso o cliente seria cobrado em dobro.
-   */
-  async function renewTerm(
-    event: NormalizedPaymentEvent,
-    gateway: Pick<PaymentGateway, "renewSubscription" | "cancelSubscription">,
-  ): Promise<boolean> {
-    if (!event.termRenewal || !event.externalSubscriptionId) return false;
-    const oldTermId = event.externalSubscriptionId;
-    const row = await repo.findSubscriptionByExternalId(oldTermId);
-    if (!row) return false;
-    // Cartão do gateway ou, na falta dele, o guardado na assinatura. Sem nenhum, o termo acaba
-    // em vez de cobrar às cegas.
-    const paymentMethodToken = event.termRenewal.paymentMethodToken ?? row.payment_method_token;
-    if (!paymentMethodToken) return false;
-    // Troca agendada: o próximo termo já nasce no plano novo (valor e parcelas dele).
-    const target = row.scheduled_plan_id ? await repo.getPlanById(row.scheduled_plan_id) : null;
-    const nextPlan = target && !target.deleted_at && target.is_active ? target : null;
-    const termPayments = nextPlan ? planTermPayments(nextPlan) : null;
-    const renewed = await gateway.renewSubscription({
-      ...event.termRenewal,
-      paymentMethodToken,
-      ...(nextPlan ? { valueCents: planMonthlyCents(nextPlan), maxPayments: termPayments! > 1 ? termPayments : null } : {}),
-      externalReference: `${row.company_id}:${nextPlan?.id ?? row.plan_id}`,
-    });
-    await applyRenewal(oldTermId, renewed, nextPlan?.id);
-    // O termo antigo já cumpriu as parcelas. O Asaas o deixa "ativo" até depois da data, e se ele ainda
-    // gerasse uma cobrança, o cliente pagaria o termo velho e o novo. Encerra-o por garantia (o que já
-    // foi pago continua registrado). Falhar aqui não desfaz a renovação: só é registrado.
-    try {
-      await gateway.cancelSubscription(oldTermId);
-    } catch (err) {
-      console.error(`[billing] termo antigo não encerrado no gateway (sub=${oldTermId}):`, err instanceof Error ? err.message : "erro desconhecido");
+  /** Plano e preços que o gateway cobra hoje desta assinatura. */
+  async function billedPlan(subscription: Subscription): Promise<{ plan: Plan; priceCents: number; extraSeatCents: number } | null> {
+    const current = await repo.getPlanById(subscription.plan_id);
+    if (!current) return null;
+    if (switchAppliedInGateway(subscription, current)) {
+      const target = await repo.getPlanById(subscription.scheduled_plan_id!);
+      if (target) return { plan: target, priceCents: target.price_cents, extraSeatCents: target.extra_seat_price_cents };
     }
-    return true;
+    return { plan: current, priceCents: subscription.contracted_price_cents, extraSeatCents: subscription.contracted_extra_seat_price_cents };
+  }
+
+  /** Muda o valor no gateway para o do plano novo (com os membros extras de hoje). */
+  async function chargeTargetPlan(
+    subscription: Subscription,
+    target: Plan,
+    gateway: Pick<PaymentGateway, "changeSubscriptionValue">,
+  ): Promise<void> {
+    const usage = await getSeatUsage(subscription.company_id);
+    await gateway.changeSubscriptionValue(
+      subscription.external_subscription_id!,
+      gatewayMonthlyCents(target, target.price_cents, target.extra_seat_price_cents, usage.extraSeats),
+      `${subscription.company_id}:${target.id}`,
+    );
   }
 
   /**
-   * Agenda a troca para um plano melhor, que vale no fim do período já pago (nada muda hoje).
-   * - Plano atual mensal: cria já a assinatura do plano novo no gateway, com a primeira cobrança no fim
-   *   do período, e encerra a antiga (o mês corrente já está pago). Se encerrar a antiga falhar, desfaz a
-   *   nova para o cliente nunca ficar com duas.
-   * - Plano atual em ciclo (parcelas): as parcelas restantes continuam; o próximo termo nasce no plano novo.
-   * Só cartão guardado (renovação sem digitar de novo) e assinatura em dia.
+   * Agenda a troca para um plano melhor. Nada muda hoje: o plano novo entra no fim do período já pago
+   * (mensal) ou no fim do ciclo (plano em ciclo, que tem fidelidade). A mesma assinatura do gateway
+   * continua, no mesmo cartão: só o valor muda, a partir da cobrança que abre o plano novo.
+   * - Mensal: o valor muda já, e a cobrança seguinte (fim do período) vem no valor novo.
+   * - Em ciclo: o valor muda quando a última parcela do ciclo é paga (ver afterPayment).
    */
   async function scheduleSwitch(
     companyId: string,
     target: Plan,
-    gateway: Pick<PaymentGateway, "renewSubscription" | "cancelSubscription">,
+    gateway: Pick<PaymentGateway, "changeSubscriptionValue">,
   ): Promise<Subscription> {
     const sub = await repo.getActiveSubscription(companyId);
-    if (!sub || !sub.renews || sub.status !== "active" || !sub.external_subscription_id) {
+    if (!sub || !sub.renews || sub.status !== "active" || !sub.external_subscription_id || !sub.current_period_end) {
       throw new AppError("conflict", "A troca de plano só vale para assinatura ativa com renovação automática.");
     }
     if (sub.scheduled_plan_id) {
       throw new AppError("conflict", "Já existe uma troca agendada. Ela entra no fim do período.");
-    }
-    if (!sub.payment_method_token || !sub.external_customer_id || !sub.current_period_end) {
-      throw new AppError("conflict", "Não há cartão guardado para trocar o plano. Fale com o suporte.");
     }
     const current = await repo.getPlanById(sub.plan_id);
     if (!current) throw new AppError("not_found", "Plano atual não encontrado");
@@ -528,38 +604,92 @@ export function createBillingService(repo: BillingRepository) {
     if (!isBetterPlanForOwner(current, planMonthlyCents(current, sub.contracted_price_cents), target)) {
       throw new AppError("validation_error", "Este plano não está disponível para troca.");
     }
-    const changeAt = sub.current_period_end;
+    const inCycle = planTermPayments(current) > 1 && Boolean(sub.term_ends_at);
+    const changeAt = inCycle ? sub.term_ends_at! : sub.current_period_end;
     if (new Date(changeAt).getTime() <= Date.now()) {
       throw new AppError("conflict", "O período atual terminou. Aguarde a próxima cobrança para trocar.");
     }
-
-    if (planTermPayments(current) === 1) {
-      const termPayments = planTermPayments(target);
-      const created = await gateway.renewSubscription({
-        externalCustomerId: sub.external_customer_id,
-        paymentMethodToken: sub.payment_method_token,
-        valueCents: planMonthlyCents(target),
-        maxPayments: termPayments > 1 ? termPayments : null,
-        nextDueDate: changeAt.slice(0, 10),
-        externalReference: `${companyId}:${target.id}`,
-      });
-      try {
-        await gateway.cancelSubscription(sub.external_subscription_id);
-      } catch (err) {
-        try {
-          await gateway.cancelSubscription(created.externalSubscriptionId);
-        } catch {
-          console.error(`[billing] troca: assinatura nova não desfeita (sub=${created.externalSubscriptionId})`);
-        }
-        throw err;
-      }
-      return repo.updateSubscription(sub.id, {
-        scheduled_plan_id: target.id,
-        scheduled_change_at: changeAt,
-        scheduled_external_subscription_id: created.externalSubscriptionId,
-      });
-    }
+    const scheduled = { ...sub, scheduled_plan_id: target.id };
+    // Primeiro o gateway: se falhar, nada fica agendado pela metade.
+    if (switchAppliedInGateway(scheduled, current)) await chargeTargetPlan(sub, target, gateway);
     return repo.updateSubscription(sub.id, { scheduled_plan_id: target.id, scheduled_change_at: changeAt });
+  }
+
+  /**
+   * Depois de uma parcela paga: se ela foi a última do ciclo e há troca agendada, a cobrança seguinte (já
+   * gerada pelo gateway) passa para o valor do plano novo. Repetir não muda nada. Devolve se mudou o valor.
+   */
+  async function afterPayment(
+    event: NormalizedPaymentEvent,
+    gateway: Pick<PaymentGateway, "changeSubscriptionValue">,
+  ): Promise<boolean> {
+    if (event.type !== "subscription.activated" || !event.payment || !event.externalSubscriptionId) return false;
+    const sub = await repo.findSubscriptionByExternalId(event.externalSubscriptionId);
+    if (!sub?.scheduled_plan_id || !sub.renews || !sub.term_ends_at) return false;
+    const current = await repo.getPlanById(sub.plan_id);
+    if (!current || planTermPayments(current) === 1 || !reached(sub.current_period_end, sub.term_ends_at)) return false;
+    const target = await repo.getPlanById(sub.scheduled_plan_id);
+    if (!target || target.deleted_at || !target.is_active) return false;
+    await chargeTargetPlan(sub, target, gateway);
+    return true;
+  }
+
+  /** O que o cancelamento fez: parou já, ou desligou a renovação e as parcelas seguem até o fim do ciclo. */
+  type CancelResult = { subscription: Subscription; keepsChargingUntil: string | null };
+
+  /**
+   * Cancela a assinatura da empresa. Mensal, em teste, ou em ciclo já todo pago: o gateway para já e o
+   * acesso segue até o fim do período pago. Plano em ciclo no meio (fidelidade): só a renovação é
+   * desligada; o gateway ganha uma data final e as parcelas restantes seguem até o fim do ciclo, com
+   * acesso até lá. Troca de plano agendada é desfeita.
+   */
+  async function cancelSubscription(
+    companyId: string,
+    gateway: Pick<PaymentGateway, "cancelSubscription" | "setSubscriptionEndDate">,
+  ): Promise<CancelResult> {
+    const subscription = await repo.getActiveSubscription(companyId);
+    if (!subscription) throw new AppError("not_found", "Nenhuma assinatura ativa");
+    if (isPilotSubscription(subscription)) {
+      throw new AppError("conflict", "O seu acesso é liberado, sem cobrança, e não há o que cancelar. Quem o encerra é o suporte.");
+    }
+    if (isCardlessTrial(subscription)) {
+      throw new AppError("conflict", "O teste grátis termina sozinho, sem cobrança. Não há nada a cancelar.");
+    }
+    if (isEndingAtTermEnd(subscription)) {
+      throw new AppError("conflict", "A renovação já está desligada. O plano termina no fim do ciclo.");
+    }
+    if (!subscription.renews) {
+      throw new AppError("conflict", "Esta compra é parcelada e não renova sozinha. Para desistir, fale com o suporte.");
+    }
+    const unschedule = { scheduled_plan_id: null, scheduled_change_at: null, scheduled_external_subscription_id: null };
+
+    if (hasCommitment(subscription) && subscription.external_subscription_id && !subscription.scheduled_external_subscription_id) {
+      await gateway.setSubscriptionEndDate(subscription.external_subscription_id, chargesEndDate(subscription.term_ends_at!));
+      const updated = await repo.updateSubscription(subscription.id, { renews: false, ...unschedule });
+      return { subscription: updated, keepsChargingUntil: subscription.term_ends_at };
+    }
+
+    if (subscription.scheduled_external_subscription_id) {
+      // Troca agendada do modelo antigo: a assinatura antiga já foi encerrada; a do plano novo também precisa parar.
+      await gateway.cancelSubscription(subscription.scheduled_external_subscription_id);
+    } else if (subscription.external_subscription_id) {
+      await gateway.cancelSubscription(subscription.external_subscription_id);
+    }
+    const updated = await repo.updateSubscription(subscription.id, { status: "canceled", cancel_at_period_end: true, ...unschedule });
+    return { subscription: updated, keepsChargingUntil: null };
+  }
+
+  /** Desfaz o "não renovar" do plano em ciclo: tira a data final no gateway e a renovação volta. */
+  async function resumeRenewal(
+    companyId: string,
+    gateway: Pick<PaymentGateway, "setSubscriptionEndDate">,
+  ): Promise<Subscription> {
+    const subscription = await repo.getActiveSubscription(companyId);
+    if (!subscription || !isEndingAtTermEnd(subscription)) {
+      throw new AppError("conflict", "Não há renovação desligada para religar.");
+    }
+    await gateway.setSubscriptionEndDate(subscription.external_subscription_id!, null);
+    return repo.updateSubscription(subscription.id, { renews: true });
   }
 
   return {
@@ -572,8 +702,9 @@ export function createBillingService(repo: BillingRepository) {
     canAccessFeature,
     getFeatureLimit,
     applyPaymentEvent,
-    applyRenewal,
-    renewTerm,
+    afterPayment,
+    cancelSubscription,
+    resumeRenewal,
     getSeatUsage,
     syncSeatsWithGateway,
   };

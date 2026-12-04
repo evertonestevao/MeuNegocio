@@ -56,12 +56,13 @@ export function createFakeGateway(config: FakeGatewayConfig = {}): PaymentGatewa
       );
     },
 
-    async renewSubscription(params) {
-      // Gateway fake: simula o próximo termo sem chamar provedor.
-      return {
-        externalSubscriptionId: `fake_renew_${Date.now()}`,
-        currentPeriodEnd: new Date(`${params.nextDueDate}T00:00:00Z`).toISOString(),
-      };
+    async changeSubscriptionValue(externalSubscriptionId, valueCents) {
+      // Gateway fake: nada a cobrar; loga para o dev ver a troca acontecendo.
+      console.info(`[payment:fake] changeSubscriptionValue sub=${externalSubscriptionId} valor=${valueCents}`);
+    },
+
+    async setSubscriptionEndDate(externalSubscriptionId, endDate) {
+      console.info(`[payment:fake] setSubscriptionEndDate sub=${externalSubscriptionId} fim=${endDate ?? "nenhum"}`);
     },
   };
 }

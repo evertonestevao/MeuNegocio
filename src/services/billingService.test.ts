@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ExtraSeatsUpdate, NormalizedPaymentEvent } from "@/types/billing";
 import type { Plan, Subscription } from "@/types/database";
 import {
+  addMonths,
+  chargesEndDate,
   createBillingService,
   DEFAULT_PLAN_CODE,
+  hasCommitment,
   hasPlanAccess,
+  isEndingAtTermEnd,
+  remainingInstallments,
   type BillingRepository,
   isCardlessTrial,
   isPilotSubscription,
@@ -54,6 +59,7 @@ function makeSubscription(overrides: Partial<Subscription>): Subscription {
     scheduled_plan_id: null,
     scheduled_change_at: null,
     scheduled_external_subscription_id: null,
+    term_ends_at: null,
     deleted_at: null,
     created_at: "",
     updated_at: "",
@@ -277,7 +283,10 @@ describe("getSeatUsage / syncSeatsWithGateway (billing por seat)", () => {
         async syncExtraSeats(params: (typeof calls)[number]) {
           calls.push(params);
         },
-        async renewSubscription() {
+        async changeSubscriptionValue() {
+          throw new Error("não usado");
+        },
+        async setSubscriptionEndDate() {
           throw new Error("não usado");
         },
       },
@@ -416,6 +425,32 @@ describe("getSeatUsage / syncSeatsWithGateway (billing por seat)", () => {
         externalPriceId: "price_seat",
       },
     ]);
+  });
+
+  it("plano em ciclo: o gateway cobra por mês, então base e extra vão divididos pelas parcelas", async () => {
+    const { gateway, calls } = makeGatewaySpy();
+    const quarterly = makePlan({ id: "plan-q", billing_interval: "year", term_payments: 3, price_cents: 1500, extra_seat_price_cents: 300, features: { max_members: 3 } });
+    await createBillingService(
+      makeRepo({
+        plans: [quarterly],
+        subscriptions: [makeSubscription({ plan_id: "plan-q", contracted_price_cents: 1500, contracted_extra_seat_price_cents: 300, term_ends_at: "2027-04-10T00:00:00.000Z" })],
+        members: 4,
+      }),
+    ).syncSeatsWithGateway("company-1", gateway, null);
+    expect(calls[0]).toMatchObject({ quantity: 1, basePriceCents: 500, unitPriceCents: 100 });
+  });
+
+  it("com troca de plano já aplicada no gateway, o valor base é o do plano novo", async () => {
+    const { gateway, calls } = makeGatewaySpy();
+    const better = makePlan({ id: "plan-max", price_cents: 20000, extra_seat_price_cents: 2500, features: { max_members: 3 } });
+    await createBillingService(
+      makeRepo({
+        plans: [threeSeatPlan, better],
+        subscriptions: [makeSubscription({ plan_id: "plan-3seats", scheduled_plan_id: "plan-max", scheduled_change_at: "2027-01-01T00:00:00.000Z" })],
+        members: 4,
+      }),
+    ).syncSeatsWithGateway("company-1", gateway, null);
+    expect(calls[0]).toMatchObject({ basePriceCents: 20000, unitPriceCents: 2500 });
   });
 
   it("não altera cobrança no gateway durante o período pago de uma assinatura cancelada", async () => {
@@ -726,214 +761,178 @@ describe("teste grátis", () => {
   });
 });
 
-describe("ciclo do plano anual em parcelas (simulação)", () => {
+describe("plano em ciclo com fidelidade (simulação)", () => {
   const COMPANY = "company-1";
-  const annualPlan = makePlan({ id: "plan-annual", code: "anual_teste", billing_interval: "year", term_payments: 3, price_cents: 1500 });
+  // 3 parcelas de R$ 5,00 (total R$ 15,00) para o ciclo caber no teste.
+  const cyclePlan = makePlan({ id: "plan-q", code: "tri", billing_interval: "year", term_payments: 3, price_cents: 1500 });
+  const FIRST = "2027-01-10T00:00:00.000Z";
+  const due = (n: number) => addMonths(FIRST, n - 1);
 
-  /** Gateway de mentira que só guarda as renovações pedidas e devolve um id de termo novo a cada uma. */
-  function makeRenewalGateway(options: { failWith?: Error; cancelFailsWith?: Error } = {}) {
-    const renewals: Array<{ externalReference: string; maxPayments: number | null; nextDueDate: string; paymentMethodToken: string }> = [];
-    const canceled: string[] = [];
+  function gatewaySpy() {
+    const calls: string[] = [];
     return {
-      renewals,
-      canceled,
+      calls,
       gateway: {
-        async cancelSubscription(externalSubscriptionId: string) {
-          if (options.cancelFailsWith) throw options.cancelFailsWith;
-          canceled.push(externalSubscriptionId);
+        async cancelSubscription(id: string) {
+          calls.push(`cancel:${id}`);
         },
-        async renewSubscription(params: (typeof renewals)[number]) {
-          if (options.failWith) throw options.failWith;
-          renewals.push(params);
-          return { externalSubscriptionId: `ext-termo-${renewals.length + 1}`, currentPeriodEnd: "2027-03-17T00:00:00.000Z" };
+        async setSubscriptionEndDate(id: string, endDate: string | null) {
+          calls.push(`end:${id}:${endDate}`);
+        },
+        async changeSubscriptionValue(id: string, valueCents: number, reference: string) {
+          calls.push(`value:${id}:${valueCents}:${reference}`);
         },
       },
     };
   }
 
-  /** Cada parcela paga chega como um evento do termo; a última traz termRenewal, como o adapter monta. */
-  function parcel(termId: string, number: number, termPayments: number, overrides: Partial<NormalizedPaymentEvent> = {}): NormalizedPaymentEvent {
+  /** Parcela n paga (como o adapter do Asaas monta: período de um mês a partir do vencimento). */
+  function parcel(n: number, overrides: Partial<NormalizedPaymentEvent> = {}): NormalizedPaymentEvent {
     return {
       type: "subscription.activated",
       gateway: "asaas",
-      externalSubscriptionId: termId,
+      externalSubscriptionId: "ext-ciclo",
       externalCustomerId: "cus-1",
-      companyId: COMPANY,
-      planId: annualPlan.id,
-      currentPeriodStart: `2026-1${number}-01T00:00:00.000Z`,
-      currentPeriodEnd: "2027-01-01T00:00:00.000Z",
+      companyId: null,
+      planId: null,
+      currentPeriodStart: due(n),
+      currentPeriodEnd: due(n + 1),
       cancelAtPeriodEnd: false,
-      payment: { externalId: `${termId}-pay-${number}`, grossAmountCents: 500 },
-      termRenewal:
-        number === termPayments
-          ? { externalCustomerId: "cus-1", paymentMethodToken: "tok-cartao", valueCents: 500, maxPayments: termPayments, nextDueDate: "2027-01-10" }
-          : undefined,
+      payment: { externalId: `pay-${n}`, grossAmountCents: 500 },
       ...overrides,
     };
   }
 
-  function setup() {
-    const state = { plans: [annualPlan], subscriptions: [makeSubscription({ id: "sub-1", plan_id: annualPlan.id, external_subscription_id: "ext-termo-1", status: "active", contracted_price_cents: 1500 })] };
-    return { state, service: createBillingService(makeRepo(state)), ...makeRenewalGateway() };
+  /** Checkout concluído (cria a assinatura) e as parcelas pagas até `paid`. */
+  async function subscribed(paid: number, trialEndsAt: string | null = null) {
+    const state = { plans: [cyclePlan], subscriptions: [] as Subscription[] };
+    const service = createBillingService(makeRepo(state));
+    await service.applyPaymentEvent({
+      type: "subscription.activated",
+      gateway: "asaas",
+      externalSubscriptionId: "ext-ciclo",
+      externalCustomerId: "cus-1",
+      companyId: COMPANY,
+      planId: cyclePlan.id,
+      currentPeriodStart: trialEndsAt ? "2027-01-03T00:00:00.000Z" : FIRST,
+      currentPeriodEnd: trialEndsAt ?? FIRST,
+      cancelAtPeriodEnd: false,
+      trialEndsAt,
+    });
+    for (let n = 1; n <= paid; n++) await service.applyPaymentEvent(parcel(n));
+    return { state, service, row: () => state.subscriptions.find((s) => !s.deleted_at)!, ...gatewaySpy() };
   }
 
-  async function run(service: ReturnType<typeof createBillingService>, gateway: Parameters<ReturnType<typeof createBillingService>["renewTerm"]>[1], event: NormalizedPaymentEvent) {
-    await service.applyPaymentEvent(event);
-    return service.renewTerm(event, gateway);
-  }
-
-  it("renova só na última parcela do termo, e não antes", async () => {
-    const { service, gateway, renewals, state } = setup();
-    expect(await run(service, gateway, parcel("ext-termo-1", 1, 3))).toBe(false);
-    expect(await run(service, gateway, parcel("ext-termo-1", 2, 3))).toBe(false);
-    expect(renewals).toHaveLength(0);
-    expect(state.subscriptions[0].external_subscription_id).toBe("ext-termo-1");
-    expect(await run(service, gateway, parcel("ext-termo-1", 3, 3))).toBe(true);
-    expect(renewals).toHaveLength(1);
+  it("o ciclo começa na primeira cobrança e tem as parcelas do plano", async () => {
+    const { row } = await subscribed(0);
+    expect(row()).toMatchObject({ renews: true, term_ends_at: due(4), status: "active" });
   });
 
-  it("a renovação usa o cartão guardado, o valor da parcela e liga o termo novo à empresa e ao plano", async () => {
-    const { service, gateway, renewals } = setup();
-    await run(service, gateway, parcel("ext-termo-1", 3, 3));
-    expect(renewals[0]).toMatchObject({ paymentMethodToken: "tok-cartao", maxPayments: 3, nextDueDate: "2027-01-10", externalReference: `${COMPANY}:${annualPlan.id}` });
+  it("com teste grátis, o ciclo começa no fim do teste", async () => {
+    const { row } = await subscribed(0, "2027-01-10T00:00:00.000Z");
+    expect(row()).toMatchObject({ status: "trialing", term_ends_at: due(4) });
   });
 
-  it("pagamento grava o cartão na assinatura; evento sem cartão não apaga o guardado", async () => {
-    const { service, state } = setup();
-    expect(state.subscriptions[0].payment_method_token).toBeNull();
-    await service.applyPaymentEvent(parcel("ext-termo-1", 1, 3, { paymentMethodToken: "tok-novo" }));
-    expect(state.subscriptions[0].payment_method_token).toBe("tok-novo");
-    await service.applyPaymentEvent(parcel("ext-termo-1", 2, 3, { paymentMethodToken: null }));
-    expect(state.subscriptions[0].payment_method_token).toBe("tok-novo");
+  it("cada parcela estende o acesso um mês; o ciclo só renova na parcela que começa no fim dele", async () => {
+    const { service, row } = await subscribed(3);
+    expect(row()).toMatchObject({ current_period_end: due(4), term_ends_at: due(4) });
+    expect(remainingInstallments(row())).toBe(0);
+    await service.applyPaymentEvent(parcel(4));
+    expect(row()).toMatchObject({ current_period_end: due(5), term_ends_at: due(7) });
+    // Repetido (RECEIVED depois do CONFIRMED) não renova de novo; aviso atrasado da parcela 3 não volta nada.
+    await service.applyPaymentEvent(parcel(4));
+    await service.applyPaymentEvent(parcel(3));
+    expect(row()).toMatchObject({ current_period_end: due(5), term_ends_at: due(7) });
   });
 
-  it("aviso atrasado de uma cobrança antiga não encurta o período já estendido", async () => {
-    const { service, state } = setup();
-    await service.applyPaymentEvent(parcel("ext-termo-1", 2, 3, { currentPeriodStart: "2026-12-28T00:00:00.000Z", currentPeriodEnd: "2027-01-28T00:00:00.000Z" }));
-    // PAYMENT_RECEIVED da cobrança de novembro, que no cartão chega ~30 dias depois.
-    await service.applyPaymentEvent(parcel("ext-termo-1", 1, 3, { currentPeriodStart: "2026-11-28T00:00:00.000Z", currentPeriodEnd: "2026-12-28T00:00:00.000Z" }));
-    expect(state.subscriptions[0].current_period_end).toBe("2027-01-28T00:00:00.000Z");
-    expect(state.subscriptions[0].current_period_start).toBe("2026-12-28T00:00:00.000Z");
+  it("vencimento alguns dias antes do fim do ciclo (dia 31, ajuste do gateway) ainda abre o ciclo seguinte", async () => {
+    const { service, row } = await subscribed(3);
+    const early = new Date(Date.parse(due(4)) - 3 * 86400000).toISOString();
+    await service.applyPaymentEvent(parcel(4, { currentPeriodStart: early, currentPeriodEnd: due(5) }));
+    expect(row().term_ends_at).toBe(due(7));
   });
 
-  it("sem cartão no gateway, a renovação usa o guardado na assinatura; sem nenhum, não renova", async () => {
-    const withSaved = setup();
-    const noGatewayToken = (n: number) =>
-      parcel("ext-termo-1", n, 3, n === 3 ? { termRenewal: { externalCustomerId: "cus-1", paymentMethodToken: null, valueCents: 500, maxPayments: 3, nextDueDate: "2027-01-10" } } : {});
-    await withSaved.service.applyPaymentEvent(parcel("ext-termo-1", 1, 3, { paymentMethodToken: "tok-guardado" }));
-    expect(await run(withSaved.service, withSaved.gateway, noGatewayToken(3))).toBe(true);
-    expect(withSaved.renewals[0]).toMatchObject({ paymentMethodToken: "tok-guardado" });
-
-    const without = setup();
-    expect(await run(without.service, without.gateway, noGatewayToken(3))).toBe(false);
-    expect(without.renewals).toHaveLength(0);
+  it("parcelas que faltam e fidelidade: só no ciclo já cobrado e com parcela a vencer", async () => {
+    const one = await subscribed(1);
+    expect(remainingInstallments(one.row())).toBe(2);
+    expect(hasCommitment(one.row())).toBe(true);
+    expect(hasCommitment((await subscribed(3)).row())).toBe(false);
+    expect(hasCommitment((await subscribed(0, "2027-01-10T00:00:00.000Z")).row())).toBe(false);
+    expect(hasCommitment(makeSubscription({ current_period_end: due(2) }))).toBe(false); // mensal
   });
 
-  it("a assinatura passa a apontar para o termo novo, continua ativa e renovável, e o período se estende", async () => {
-    const { service, gateway, state } = setup();
-    await run(service, gateway, parcel("ext-termo-1", 3, 3));
-    expect(state.subscriptions).toHaveLength(1);
-    expect(state.subscriptions[0]).toMatchObject({ external_subscription_id: "ext-termo-2", status: "active", renews: true, current_period_end: "2027-03-17T00:00:00.000Z" });
+  it("cancelar no meio do ciclo desliga só a renovação: data final no gateway e acesso até o fim do ciclo", async () => {
+    const { service, gateway, calls, row } = await subscribed(1);
+    const result = await service.cancelSubscription(COMPANY, gateway);
+    expect(result.keepsChargingUntil).toBe(due(4));
+    // Data final entre a última parcela (10/03) e a primeira do ciclo seguinte (10/04).
+    expect(calls).toEqual([`end:ext-ciclo:${chargesEndDate(due(4))}`]);
+    expect(chargesEndDate(due(4))).toBe("2027-03-26");
+    expect(row()).toMatchObject({ status: "active", renews: false, term_ends_at: due(4) });
+    expect(isEndingAtTermEnd(row(), new Date("2027-02-01T00:00:00Z"))).toBe(true);
+    await expect(service.cancelSubscription(COMPANY, gateway)).rejects.toThrow(/já está desligada/);
+
+    // As parcelas restantes seguem e estendem o acesso até o fim do ciclo, sem renovar.
+    await service.applyPaymentEvent(parcel(2));
+    await service.applyPaymentEvent(parcel(3));
+    expect(row()).toMatchObject({ current_period_end: due(4), term_ends_at: due(4), renews: false });
+    expect(hasPlanAccess(row(), new Date("2027-04-09T00:00:00Z"))).toBe(true);
+    expect(hasPlanAccess(row(), new Date("2027-04-11T00:00:00Z"))).toBe(false);
   });
 
-  it("evento de termo já encerrado não muda nada e não conta como cancelamento: nem o aviso de que o termo antigo foi removido", async () => {
-    const { service, gateway, state } = setup();
-    await run(service, gateway, parcel("ext-termo-1", 3, 3));
-    const before = JSON.stringify(state.subscriptions);
-    for (const type of ["subscription.activated", "subscription.updated", "subscription.canceled", "payment.failed"] as const) {
-      const result = await service.applyPaymentEvent({ ...parcel("ext-termo-1", 3, 3), type, termRenewal: undefined });
-      expect(result, type).toEqual({ ignored: true });
-    }
-    expect(JSON.stringify(state.subscriptions)).toBe(before);
-    expect(state.subscriptions[0].status).toBe("active");
+  it("parcela em atraso durante a fidelidade: o acesso vai só até o período pago", async () => {
+    const { service, gateway, row } = await subscribed(1);
+    await service.cancelSubscription(COMPANY, gateway);
+    await service.applyPaymentEvent(parcel(2, { type: "payment.failed", payment: undefined }));
+    expect(row().status).toBe("past_due");
+    expect(hasPlanAccess(row(), new Date("2027-02-11T00:00:00Z"))).toBe(false);
   });
 
-  it("evento repetido da última parcela do termo velho (ex.: RECEIVED depois do CONFIRMED) não renova de novo", async () => {
-    const { service, gateway, renewals } = setup();
-    const last = parcel("ext-termo-1", 3, 3);
-    expect(await run(service, gateway, last)).toBe(true);
-    expect(await run(service, gateway, last)).toBe(false);
-    expect(await run(service, gateway, { ...last, payment: { externalId: "ext-termo-1-pay-3", grossAmountCents: 500 } })).toBe(false);
-    expect(renewals).toHaveLength(1);
+  it("cancelar com o ciclo todo pago, ou no teste, para na hora", async () => {
+    const paid = await subscribed(3);
+    expect((await paid.service.cancelSubscription(COMPANY, paid.gateway)).keepsChargingUntil).toBeNull();
+    expect(paid.calls).toEqual(["cancel:ext-ciclo"]);
+    expect(paid.row()).toMatchObject({ status: "canceled" });
+    expect(hasPlanAccess(paid.row(), new Date("2027-04-09T00:00:00Z"))).toBe(true);
+
+    const trial = await subscribed(0, "2027-01-10T00:00:00.000Z");
+    await trial.service.cancelSubscription(COMPANY, trial.gateway);
+    expect(trial.calls).toEqual(["cancel:ext-ciclo"]);
+    expect(trial.row().status).toBe("canceled");
   });
 
-  it("o segundo ciclo corre igual: 3 parcelas do termo novo e outra renovação, sempre uma só por ciclo", async () => {
-    const { service, gateway, renewals, state } = setup();
-    for (const n of [1, 2, 3]) await run(service, gateway, parcel("ext-termo-1", n, 3));
-    for (const n of [1, 2]) expect(await run(service, gateway, parcel("ext-termo-2", n, 3))).toBe(false);
-    expect(await run(service, gateway, parcel("ext-termo-2", 3, 3))).toBe(true);
-    expect(renewals).toHaveLength(2);
-    expect(state.subscriptions[0].external_subscription_id).toBe("ext-termo-3");
-    // O termo velho (o primeiro) não mexe mais na assinatura.
-    expect(await run(service, gateway, parcel("ext-termo-1", 3, 3))).toBe(false);
-    expect(renewals).toHaveLength(2);
+  it("religar a renovação tira a data final e o ciclo volta a renovar", async () => {
+    const { service, gateway, calls, row } = await subscribed(1);
+    await expect(service.resumeRenewal(COMPANY, gateway)).rejects.toThrow();
+    await service.cancelSubscription(COMPANY, gateway);
+    await service.resumeRenewal(COMPANY, gateway);
+    expect(calls.at(-1)).toBe("end:ext-ciclo:null");
+    expect(row().renews).toBe(true);
+    for (const n of [2, 3, 4]) await service.applyPaymentEvent(parcel(n));
+    expect(row().term_ends_at).toBe(due(7));
   });
 
-  it("parcela atrasada marca em atraso, e o pagamento seguinte reativa sem renovar antes da hora", async () => {
-    const { service, gateway, renewals, state } = setup();
-    await run(service, gateway, parcel("ext-termo-1", 1, 3));
-    await service.applyPaymentEvent({ ...parcel("ext-termo-1", 2, 3), type: "payment.failed", payment: undefined, termRenewal: undefined });
-    expect(state.subscriptions[0].status).toBe("past_due");
-    await run(service, gateway, parcel("ext-termo-1", 2, 3));
-    expect(state.subscriptions[0].status).toBe("active");
-    expect(renewals).toHaveLength(0);
+  it("estorno integral da parcela atual encerra também na fidelidade, parando o gateway", async () => {
+    const { service, gateway, calls, row } = await subscribed(2);
+    await service.cancelSubscription(COMPANY, gateway);
+    await service.applyPaymentEvent(
+      { ...parcel(2), type: "payment.refunded", payment: undefined, refund: { externalPaymentId: "pay-2", refundedCents: null } },
+      gateway,
+    );
+    expect(calls.at(-1)).toBe("cancel:ext-ciclo");
+    expect(row().status).toBe("canceled");
   });
 
-  it("se o gateway falha ao criar o termo novo, a assinatura fica como estava e o erro sobe para o webhook registrar", async () => {
-    const state = { plans: [annualPlan], subscriptions: [makeSubscription({ id: "sub-1", plan_id: annualPlan.id, external_subscription_id: "ext-termo-1", status: "active" })] };
-    const service = createBillingService(makeRepo(state));
-    const { gateway } = makeRenewalGateway({ failWith: new Error("Asaas fora do ar") });
-    await expect(run(service, gateway, parcel("ext-termo-1", 3, 3))).rejects.toThrow("Asaas fora do ar");
-    expect(state.subscriptions[0]).toMatchObject({ external_subscription_id: "ext-termo-1", status: "active" });
-  });
-
-  it("evento sem termRenewal, ou de assinatura que não existe, nunca chama o gateway", async () => {
-    const { service, gateway, renewals } = setup();
-    expect(await service.renewTerm({ ...parcel("ext-termo-1", 1, 3) }, gateway)).toBe(false);
-    expect(await service.renewTerm(parcel("ext-desconhecido", 3, 3), gateway)).toBe(false);
-    expect(await service.renewTerm({ ...parcel("ext-termo-1", 3, 3), externalSubscriptionId: null }, gateway)).toBe(false);
-    expect(renewals).toHaveLength(0);
-  });
-
-  it("plano de 1 parcela: a primeira cobrança paga já fecha o termo e renova na hora (o teste de renovação sem espera)", async () => {
-    const { service, gateway, renewals, state } = setup();
-    expect(await run(service, gateway, parcel("ext-termo-1", 1, 1))).toBe(true);
-    expect(renewals).toHaveLength(1);
-    expect(renewals[0]).toMatchObject({ maxPayments: 1, paymentMethodToken: "tok-cartao" });
-    expect(state.subscriptions[0].external_subscription_id).toBe("ext-termo-2");
-  });
-
-  it("depois de renovar, encerra o termo antigo no gateway (uma vez só) para ele não gerar cobrança além do termo novo", async () => {
-    const { service, gateway, canceled } = setup();
-    await run(service, gateway, parcel("ext-termo-1", 3, 3));
-    expect(canceled).toEqual(["ext-termo-1"]);
-    // Evento repetido do termo velho não renova de novo e não manda encerrar outra vez.
-    await run(service, gateway, parcel("ext-termo-1", 3, 3));
-    expect(canceled).toEqual(["ext-termo-1"]);
-  });
-
-  it("se encerrar o termo antigo falhar, a renovação continua valendo e o erro só é registrado", async () => {
-    const state = { plans: [annualPlan], subscriptions: [makeSubscription({ id: "sub-1", plan_id: annualPlan.id, external_subscription_id: "ext-termo-1", status: "active" })] };
-    const service = createBillingService(makeRepo(state));
-    const { gateway, renewals } = makeRenewalGateway({ cancelFailsWith: new Error("Asaas fora do ar") });
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(run(service, gateway, parcel("ext-termo-1", 3, 3))).resolves.toBe(true);
-    expect(renewals).toHaveLength(1);
-    expect(state.subscriptions[0].external_subscription_id).toBe("ext-termo-2");
-    expect(log).toHaveBeenCalled();
-    log.mockRestore();
-  });
-
-  it("se criar o termo novo falhar, o antigo NÃO é encerrado: o cliente não fica sem nenhum", async () => {
-    const state = { plans: [annualPlan], subscriptions: [makeSubscription({ id: "sub-1", plan_id: annualPlan.id, external_subscription_id: "ext-termo-1", status: "active" })] };
-    const service = createBillingService(makeRepo(state));
-    const { gateway, canceled } = makeRenewalGateway({ failWith: new Error("Asaas fora do ar") });
-    await expect(run(service, gateway, parcel("ext-termo-1", 3, 3))).rejects.toThrow();
-    expect(canceled).toHaveLength(0);
+  it("evento de termo antigo (renovação do modelo anterior) não muda nada", async () => {
+    const { service, row } = await subscribed(1);
+    row().ended_external_ids = ["ext-termo-velho"];
+    const result = await service.applyPaymentEvent({ ...parcel(2), externalSubscriptionId: "ext-termo-velho" });
+    expect(result.ignored).toBe(true);
+    expect(row().current_period_end).toBe(due(2));
   });
 });
 
-describe("troca de plano no fim do período", () => {
+describe("troca de plano", () => {
   const COMPANY = "company-1";
   const monthly = makePlan({ id: "plan-m", price_cents: 10000 });
   const better = makePlan({ id: "plan-max", code: "max", price_cents: 20000 });
@@ -948,109 +947,120 @@ describe("troca de plano no fim do período", () => {
         makeSubscription({
           plan_id: currentPlan.id,
           contracted_price_cents: currentPlan.price_cents,
-          payment_method_token: "tok",
           current_period_end: periodEnd,
           ...subOverrides,
         }),
       ],
     };
     const calls: string[] = [];
-    const renewals: Array<{ valueCents: number; maxPayments: number | null; nextDueDate: string; externalReference: string }> = [];
     const gateway = {
       async cancelSubscription(id: string) {
         calls.push(`cancel:${id}`);
       },
-      async renewSubscription(params: { valueCents: number; maxPayments: number | null; nextDueDate: string; externalReference: string }) {
-        renewals.push(params);
-        calls.push("renew");
-        return { externalSubscriptionId: "ext-novo", currentPeriodEnd: periodEnd };
+      async setSubscriptionEndDate(id: string, endDate: string | null) {
+        calls.push(`end:${id}:${endDate}`);
+      },
+      async changeSubscriptionValue(id: string, valueCents: number, reference: string) {
+        calls.push(`value:${id}:${valueCents}:${reference}`);
       },
     };
-    return { state, calls, renewals, gateway, service: createBillingService(makeRepo(state)) };
+    return { state, calls, gateway, service: createBillingService(makeRepo(state)) };
   }
 
-  it("mensal: cria a assinatura nova com a 1ª cobrança no fim do período e encerra a antiga", async () => {
-    const { service, gateway, state, renewals, calls } = setup();
+  const paidFrom = (start: string, planId: string | null = null): NormalizedPaymentEvent => ({
+    type: "subscription.activated",
+    gateway: "asaas",
+    externalSubscriptionId: "ext-1",
+    externalCustomerId: "cus-1",
+    companyId: null,
+    planId,
+    currentPeriodStart: start,
+    currentPeriodEnd: addMonths(start, 1),
+    cancelAtPeriodEnd: false,
+    payment: { externalId: `pay-${start}`, grossAmountCents: 100 },
+  });
+
+  it("mensal: o valor muda já no gateway (mesma assinatura e cartão) e o plano só no fim do período", async () => {
+    const { service, gateway, state, calls } = setup({ payment_method_token: null });
     await service.scheduleSwitch(COMPANY, better, gateway);
-    expect(renewals[0]).toMatchObject({ valueCents: 20000, maxPayments: null, nextDueDate: periodEnd.slice(0, 10), externalReference: `${COMPANY}:plan-m`.replace("plan-m", "plan-max") });
-    expect(calls).toEqual(["renew", "cancel:ext-1"]);
-    // Nada muda hoje: o plano segue o atual até a data.
-    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-m", scheduled_plan_id: "plan-max", scheduled_external_subscription_id: "ext-novo", status: "active" });
+    expect(calls).toEqual([`value:ext-1:20000:${COMPANY}:plan-max`]);
+    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-m", scheduled_plan_id: "plan-max", scheduled_change_at: periodEnd, status: "active" });
   });
 
-  it("mensal para ciclo: a parcela é o total dividido e o termo tem as parcelas do plano", async () => {
-    const { service, gateway, renewals } = setup();
+  it("a cobrança que começa na data da troca aplica o plano novo; antes dela, nada muda", async () => {
+    const { service, gateway, state } = setup();
+    await service.scheduleSwitch(COMPANY, better, gateway);
+    // Aviso atrasado de uma cobrança anterior, já com a referência nova do gateway: o plano segue o atual.
+    await service.applyPaymentEvent({ ...paidFrom(addMonths(periodEnd, -1), "plan-max"), currentPeriodEnd: periodEnd });
+    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-m", scheduled_plan_id: "plan-max" });
+    await service.applyPaymentEvent(paidFrom(periodEnd, "plan-max"));
+    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-max", scheduled_plan_id: null, scheduled_change_at: null, term_ends_at: null });
+  });
+
+  it("mensal para ciclo: a parcela é o total dividido, e o ciclo começa na troca", async () => {
+    const { service, gateway, calls, state } = setup();
     await service.scheduleSwitch(COMPANY, quarterly, gateway);
-    expect(renewals[0]).toMatchObject({ valueCents: 8000, maxPayments: 3 });
+    expect(calls).toEqual([`value:ext-1:8000:${COMPANY}:plan-q`]);
+    await service.applyPaymentEvent(paidFrom(periodEnd));
+    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-q", term_ends_at: addMonths(periodEnd, 3), renews: true });
   });
 
-  it("recusa plano pior ou igual e troca já agendada", async () => {
+  it("recusa plano pior ou igual, troca já agendada e assinatura sem renovação", async () => {
     const { service, gateway } = setup();
     await expect(service.scheduleSwitch(COMPANY, worse, gateway)).rejects.toThrow();
     await expect(service.scheduleSwitch(COMPANY, monthly, gateway)).rejects.toThrow();
     await service.scheduleSwitch(COMPANY, better, gateway);
     await expect(service.scheduleSwitch(COMPANY, quarterly, gateway)).rejects.toThrow(/agendada/);
+    await expect(setup({ renews: false }).service.scheduleSwitch(COMPANY, better, gateway)).rejects.toThrow();
   });
 
-  it("recusa sem cartão guardado ou sem renovação automática", async () => {
-    await expect(setup({ payment_method_token: null }).service.scheduleSwitch(COMPANY, better, setup().gateway)).rejects.toThrow();
-    await expect(setup({ renews: false }).service.scheduleSwitch(COMPANY, better, setup().gateway)).rejects.toThrow();
-  });
-
-  it("se encerrar a antiga falha, desfaz a nova e não agenda", async () => {
-    const { service, state, calls } = setup();
+  it("se o gateway falha, nada fica agendado", async () => {
+    const { service, state } = setup();
     const gateway = {
-      async cancelSubscription(id: string) {
-        calls.push(`cancel:${id}`);
-        if (id === "ext-1") throw new Error("fora do ar");
-      },
-      async renewSubscription() {
-        calls.push("renew");
-        return { externalSubscriptionId: "ext-novo", currentPeriodEnd: periodEnd };
+      async changeSubscriptionValue() {
+        throw new Error("fora do ar");
       },
     };
     await expect(service.scheduleSwitch(COMPANY, better, gateway)).rejects.toThrow();
-    expect(calls).toEqual(["renew", "cancel:ext-1", "cancel:ext-novo"]);
     expect(state.subscriptions[0].scheduled_plan_id).toBeNull();
   });
 
-  it("o cancelamento da assinatura antiga não cancela a assinatura da empresa", async () => {
+  it("ciclo no meio: a troca vale no fim do ciclo; o valor só muda quando a última parcela é paga", async () => {
+    const annual = makePlan({ id: "plan-y", code: "ano", price_cents: 12000, billing_interval: "year", term_payments: 3 });
+    const start = new Date(Date.now() - 5 * 86400000).toISOString();
+    const termEnd = addMonths(start, 3);
+    const { service, state, calls, gateway } = setup({ current_period_start: start, current_period_end: addMonths(start, 1), term_ends_at: termEnd }, annual);
+    await service.scheduleSwitch(COMPANY, better, gateway);
+    expect(calls).toEqual([]);
+    expect(state.subscriptions[0]).toMatchObject({ scheduled_plan_id: "plan-max", scheduled_change_at: termEnd });
+
+    // Parcela 2: ainda não é a última.
+    await service.applyPaymentEvent(paidFrom(addMonths(start, 1)));
+    expect(await service.afterPayment(paidFrom(addMonths(start, 1)), gateway)).toBe(false);
+    // Parcela 3 (a última): a cobrança seguinte já gerada passa para o valor do plano novo.
+    await service.applyPaymentEvent(paidFrom(addMonths(start, 2)));
+    expect(await service.afterPayment(paidFrom(addMonths(start, 2)), gateway)).toBe(true);
+    expect(calls).toEqual([`value:ext-1:20000:${COMPANY}:plan-max`]);
+    expect(state.subscriptions[0].plan_id).toBe("plan-y");
+    // A cobrança do fim do ciclo aplica o plano novo, que é mensal: sem ciclo.
+    await service.applyPaymentEvent(paidFrom(termEnd));
+    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-max", scheduled_plan_id: null, term_ends_at: null });
+  });
+
+  it("cancelar desfaz a troca agendada", async () => {
     const { service, gateway, state } = setup();
     await service.scheduleSwitch(COMPANY, better, gateway);
+    await service.cancelSubscription(COMPANY, gateway);
+    expect(state.subscriptions[0]).toMatchObject({ status: "canceled", scheduled_plan_id: null, scheduled_change_at: null });
+  });
+
+  it("troca do modelo antigo (assinatura nova já criada): o cancelamento da antiga é ignorado e cancelar para a nova", async () => {
+    const { service, gateway, state, calls } = setup({ scheduled_plan_id: "plan-max", scheduled_change_at: periodEnd, scheduled_external_subscription_id: "ext-novo" });
     const result = await service.applyPaymentEvent({ type: "subscription.canceled", gateway: "asaas", externalSubscriptionId: "ext-1", externalCustomerId: "cus-1", companyId: COMPANY, planId: "plan-m", currentPeriodStart: null, currentPeriodEnd: null, cancelAtPeriodEnd: false });
     expect(result.ignored).toBe(true);
     expect(state.subscriptions[0].status).toBe("active");
-  });
-
-  it("a 1ª cobrança do plano novo vira a assinatura nova, herdando cartão e termos encerrados", async () => {
-    const { service, gateway, state } = setup();
-    await service.scheduleSwitch(COMPANY, better, gateway);
-    await service.applyPaymentEvent({ type: "subscription.activated", gateway: "asaas", externalSubscriptionId: "ext-novo", externalCustomerId: "cus-1", companyId: COMPANY, planId: "plan-max", currentPeriodStart: periodEnd, currentPeriodEnd: periodEnd, cancelAtPeriodEnd: false });
-    const active = state.subscriptions.find((s) => !s.deleted_at)!;
-    expect(active).toMatchObject({ plan_id: "plan-max", external_subscription_id: "ext-novo", payment_method_token: "tok", scheduled_plan_id: null });
-    expect(active.ended_external_ids).toContain("ext-1");
-  });
-
-  it("ciclo: a troca entra na renovação do termo, com valor e parcelas do plano novo", async () => {
-    const annual = makePlan({ id: "plan-y", code: "ano", price_cents: 12000, billing_interval: "year", term_payments: 12 });
-    const { service, state } = setup({ external_subscription_id: "ext-termo" }, annual);
-    state.plans.push(better);
-    const calls: Array<{ valueCents: number; maxPayments: number | null; externalReference: string }> = [];
-    const gateway = {
-      async cancelSubscription() {},
-      async renewSubscription(params: { valueCents: number; maxPayments: number | null; externalReference: string }) {
-        calls.push(params);
-        return { externalSubscriptionId: "ext-termo-2", currentPeriodEnd: periodEnd };
-      },
-    };
-    await service.scheduleSwitch(COMPANY, better, gateway);
-    expect(calls).toHaveLength(0); // parcelas restantes continuam: nada criado agora
-    await service.renewTerm(
-      { type: "subscription.activated", gateway: "asaas", externalSubscriptionId: "ext-termo", externalCustomerId: "cus-1", companyId: COMPANY, planId: "plan-y", currentPeriodStart: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, termRenewal: { externalCustomerId: "cus-1", paymentMethodToken: "tok", valueCents: 1000, maxPayments: 12, nextDueDate: "2027-12-01" } },
-      gateway,
-    );
-    expect(calls[0]).toMatchObject({ valueCents: 20000, maxPayments: null, externalReference: `${COMPANY}:plan-max` });
-    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-max", scheduled_plan_id: null, external_subscription_id: "ext-termo-2" });
+    await service.cancelSubscription(COMPANY, gateway);
+    expect(calls).toEqual(["cancel:ext-novo"]);
   });
 });
 

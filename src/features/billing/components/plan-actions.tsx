@@ -5,23 +5,38 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogForm } from "@/components/dialog-form";
 import { Label } from "@/components/ui/label";
+import { commitmentAgreement } from "@/features/billing/commitment";
 import { useTenant } from "@/providers/tenant-provider";
 import {
   activateFakePlanAction,
   cancelSubscriptionAction,
   checkoutAction,
+  resumeRenewalAction,
   scheduleSwitchAction,
 } from "@/server/actions/billing";
+
+/** Aceite do compromisso do plano em ciclo: obrigatório no formulário e conferido de novo no servidor. */
+function CommitmentCheckbox({ months }: { months: number }) {
+  return (
+    <label className="flex items-start gap-2 text-left text-xs text-muted-foreground">
+      <input type="checkbox" name="commitment" value="1" required className="mt-0.5" />
+      <span>{commitmentAgreement(months)}</span>
+    </label>
+  );
+}
 
 /** Botão de assinar um plano. Com gateway fake, ativa direto (dev). */
 export function SubscribeButton({
   planId,
   isFakeGateway,
   isCurrent,
+  commitmentMonths = null,
 }: {
   planId: string;
   isFakeGateway: boolean;
   isCurrent: boolean;
+  /** Plano em ciclo: meses do compromisso, que o cliente confirma antes de assinar. */
+  commitmentMonths?: number | null;
 }) {
   const { active } = useTenant();
   const action = isFakeGateway ? activateFakePlanAction : checkoutAction;
@@ -39,6 +54,7 @@ export function SubscribeButton({
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="companyId" value={active.id} />
       <input type="hidden" name="planId" value={planId} />
+      {commitmentMonths ? <CommitmentCheckbox months={commitmentMonths} /> : null}
       {state?.error ? (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
@@ -57,13 +73,14 @@ export function SubscribeButton({
 }
 
 /** Botão de trocar de plano: a troca vale no fim do período já pago, nada muda hoje. */
-export function SwitchPlanButton({ planId }: { planId: string }) {
+export function SwitchPlanButton({ planId, commitmentMonths = null }: { planId: string; commitmentMonths?: number | null }) {
   const { active } = useTenant();
   const [state, formAction, pending] = useActionState(scheduleSwitchAction, undefined);
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="companyId" value={active.id} />
       <input type="hidden" name="planId" value={planId} />
+      {commitmentMonths ? <CommitmentCheckbox months={commitmentMonths} /> : null}
       {state?.error ? (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
@@ -93,12 +110,24 @@ export const CANCEL_REASONS: { value: string; label: string }[] = [
  * diálogo, que explica o que acontece, pede o motivo (pode ficar "prefiro não informar") e exige
  * marcar que entendeu. Cancelar continua possível aqui mesmo, sem precisar falar com ninguém.
  */
-export function CancelSubscriptionButton({ accessUntil }: { accessUntil: string }) {
+export function CancelSubscriptionButton({
+  accessUntil,
+  commitment = null,
+}: {
+  accessUntil: string;
+  /** Plano em ciclo no meio do ciclo: cancelar desliga a renovação e as parcelas restantes seguem. */
+  commitment?: { termEnd: string; remaining: number; installment: string; planName: string } | null;
+}) {
   const { active } = useTenant();
+  const parcels = commitment ? (commitment.remaining === 1 ? "a parcela restante" : `as ${commitment.remaining} parcelas restantes`) : "";
   return (
     <DialogForm
-      title="Cancelar assinatura"
-      description={`Você mantém o acesso completo até ${accessUntil}, que é o fim do período já pago. Depois disso, o acesso fica pausado e os seus dados continuam guardados.`}
+      title={commitment ? "Desligar a renovação" : "Cancelar assinatura"}
+      description={
+        commitment
+          ? `O plano ${commitment.planName} tem compromisso até ${commitment.termEnd}. Ao cancelar, a renovação automática é desligada: ${parcels}, de ${commitment.installment}, ${commitment.remaining === 1 ? "continua sendo cobrada" : "continuam sendo cobradas"} todo mês até lá, e você usa o sistema normalmente até ${commitment.termEnd}. Depois disso, o acesso fica pausado e os seus dados continuam guardados.`
+          : `Você mantém o acesso completo até ${accessUntil}, que é o fim do período já pago. Depois disso, o acesso fica pausado e os seus dados continuam guardados.`
+      }
       action={cancelSubscriptionAction}
       submitLabel="Confirmar cancelamento"
       variant="destructive"
@@ -148,8 +177,31 @@ export function CancelSubscriptionButton({ accessUntil }: { accessUntil: string 
       </p>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="confirm" value="1" required className="mt-1" />
-        <span>Entendi que as cobranças param e que o acesso termina em {accessUntil}.</span>
+        <span>
+          {commitment
+            ? `Entendi que ${parcels} ${commitment.remaining === 1 ? "continua sendo cobrada" : "continuam sendo cobradas"} até ${commitment.termEnd} e que o acesso termina nessa data.`
+            : `Entendi que as cobranças param e que o acesso termina em ${accessUntil}.`}
+        </span>
       </label>
     </DialogForm>
+  );
+}
+
+/** Religa a renovação do plano em ciclo cancelado: o plano volta a renovar no fim do ciclo. */
+export function ResumeRenewalButton() {
+  const { active } = useTenant();
+  const [state, formAction, pending] = useActionState(resumeRenewalAction, undefined);
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="companyId" value={active.id} />
+      {state?.error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button type="submit" variant="outline" disabled={pending} className="w-fit">
+        {pending ? "Religando..." : "Manter a renovação"}
+      </Button>
+    </form>
   );
 }

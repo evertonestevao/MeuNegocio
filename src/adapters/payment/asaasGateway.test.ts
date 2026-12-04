@@ -4,6 +4,11 @@ import { createAsaasGateway, parseExternalReference } from "./asaasGateway";
 
 const TOKEN = "token-do-webhook";
 
+/** Hoje (AAAA-MM-DD) no fuso de Brasília. */
+function todayInBrasilia(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
 type Route = (url: string, init: RequestInit) => unknown;
 
 /** fetch fake: responde por método + caminho e registra as chamadas. */
@@ -123,7 +128,7 @@ describe("createCheckout", () => {
     expect(await run(["boleto"])).toEqual(["CREDIT_CARD"]);
   });
 
-  it("plano anual vira assinatura mensal 12x (termo), valor por mês e só cartão", async () => {
+  it("plano anual vira assinatura mensal sem fim, com o valor da parcela e só cartão (o ciclo é do sistema)", async () => {
     const { gateway, calls } = makeGateway({ "POST /checkouts": () => ({ id: "c", link: "u" }) });
     await gateway.createCheckout({
       // priceCents anual = 395880 (R$3.958,80/ano) -> R$329,90/mês.
@@ -131,30 +136,27 @@ describe("createCheckout", () => {
       plan: { ...checkoutParams.plan, billingInterval: "year", priceCents: 395880, paymentMethods: ["credit_card", "pix"] },
     });
     expect(calls[0].path).toBe("/checkouts");
-    const body = calls[0].body as { billingTypes: string[]; subscription: { cycle: string; maxPayments: number }; items: Array<{ value: number }> };
-    expect(body.billingTypes).toEqual(["CREDIT_CARD"]); // anual só no cartão (para tokenizar e renovar)
-    expect(body.subscription).toMatchObject({ cycle: "MONTHLY", maxPayments: 12 });
+    const body = calls[0].body as { billingTypes: string[]; subscription: Record<string, unknown>; items: Array<{ value: number }> };
+    expect(body.billingTypes).toEqual(["CREDIT_CARD"]); // anual só no cartão (as parcelas seguem no mesmo cartão)
+    expect(body.subscription).toMatchObject({ cycle: "MONTHLY" });
+    // Sem limite de cobranças: renovar é só seguir cobrando, sem depender do token do cartão.
+    expect(body.subscription).not.toHaveProperty("maxPayments");
+    expect(body.subscription).not.toHaveProperty("endDate");
     expect(body.items[0].value).toBe(329.9); // 395880 centavos / 12 = 32990 -> R$329,90
   });
 
-  it("plano anual com parcelas próprias: o valor mensal é o total dividido pelas parcelas e maxPayments é o número delas", async () => {
+  it("plano em ciclo com parcelas próprias: o valor mensal é o total dividido pelas parcelas", async () => {
     const checkout = async (priceCents: number, termPayments?: number) => {
       const { gateway, calls } = makeGateway({ "POST /checkouts": () => ({ id: "c", link: "u" }) });
       await gateway.createCheckout({ ...checkoutParams, plan: { ...checkoutParams.plan, billingInterval: "year", priceCents, termPayments } });
-      return calls[0].body as { billingTypes: string[]; subscription: { cycle: string; maxPayments: number }; items: Array<{ value: number }> };
+      return calls[0].body as { billingTypes: string[]; subscription: Record<string, unknown>; items: Array<{ value: number }> };
     };
     const tres = await checkout(1500, 3);
-    expect(tres.subscription).toMatchObject({ cycle: "MONTHLY", maxPayments: 3 });
+    expect(tres.subscription).not.toHaveProperty("maxPayments");
     expect(tres.items[0].value).toBe(5);
     expect(tres.billingTypes).toEqual(["CREDIT_CARD"]);
-    // 1 parcela: o termo fecha na primeira cobrança paga (o teste de renovação sem espera).
-    const uma = await checkout(500, 1);
-    expect(uma.subscription).toMatchObject({ maxPayments: 1 });
-    expect(uma.items[0].value).toBe(5);
     // Sem número de parcelas, vale o padrão de 12.
-    const padrao = await checkout(395880);
-    expect(padrao.subscription).toMatchObject({ maxPayments: 12 });
-    expect(padrao.items[0].value).toBe(329.9);
+    expect((await checkout(395880)).items[0].value).toBe(329.9);
   });
 
   it("plano em ciclo com teste grátis: a 1ª parcela é adiada, o ciclo mantém as parcelas e só aceita cartão", async () => {
@@ -164,11 +166,10 @@ describe("createCheckout", () => {
       trialDays: 7,
       plan: { ...checkoutParams.plan, billingInterval: "year", priceCents: 1500, termPayments: 3, paymentMethods: ["credit_card", "pix"] },
     });
-    const body = calls[0].body as { billingTypes: string[]; subscription: { nextDueDate: string; maxPayments: number }; items: Array<{ value: number }> };
-    const due = new Date(`${body.subscription.nextDueDate}T00:00:00`);
-    const days = Math.round((due.getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000);
+    const body = calls[0].body as { billingTypes: string[]; subscription: { nextDueDate: string; maxPayments?: number }; items: Array<{ value: number }> };
+    const days = Math.round((Date.parse(`${body.subscription.nextDueDate}T00:00:00Z`) - Date.parse(`${todayInBrasilia()}T00:00:00Z`)) / 86_400_000);
     expect(days).toBe(7);
-    expect(body.subscription.maxPayments).toBe(3);
+    expect(body.subscription.maxPayments).toBeUndefined();
     expect(body.items[0].value).toBe(5); // a parcela, não o total
     expect(body.billingTypes).toEqual(["CREDIT_CARD"]);
   });
@@ -177,7 +178,19 @@ describe("createCheckout", () => {
     const { gateway, calls } = makeGateway({ "POST /checkouts": () => ({ id: "c", link: "u" }) });
     await gateway.createCheckout({ ...checkoutParams, plan: { ...checkoutParams.plan, billingInterval: "year", priceCents: 1500, termPayments: 3 } });
     const body = calls[0].body as { subscription: { nextDueDate: string } };
-    expect(body.subscription.nextDueDate).toBe(new Date().toISOString().slice(0, 10));
+    // A data é a de Brasília (o Asaas trabalha nela): à noite, o UTC já virou o dia.
+    expect(body.subscription.nextDueDate).toBe(todayInBrasilia());
+  });
+
+  it("a data da 1ª cobrança é a de Brasília, mesmo com o servidor em UTC depois das 21h", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-03T23:30:00.000Z"), toFake: ["Date"] }); // 20h30 em Brasília
+    try {
+      const { gateway, calls } = makeGateway({ "POST /checkouts": () => ({ id: "c", link: "u" }) });
+      await gateway.createCheckout(checkoutParams);
+      expect((calls[0].body as { subscription: { nextDueDate: string } }).subscription.nextDueDate).toBe("2026-12-03");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("mensal nunca leva maxPayments, mesmo que o plano traga um número de parcelas", async () => {
@@ -233,8 +246,6 @@ describe("handleWebhook", () => {
       currentPeriodStart: "2026-10-26T00:00:00.000Z",
       currentPeriodEnd: "2026-11-26T00:00:00.000Z",
       cancelAtPeriodEnd: false,
-      // Assinatura sem cartão no Asaas: nada a guardar.
-      paymentMethodToken: null,
     });
   });
 
@@ -353,78 +364,15 @@ describe("handleWebhook", () => {
     expect(event.payment).toEqual({ externalId: "pay_1", grossAmountCents: 9900 });
   });
 
-  it("última parcela do termo anual (12/12) pede renovação com o cartão tokenizado", async () => {
-    const { gateway } = makeGateway({
-      "GET /subscriptions/sub_a": () => ({
-        id: "sub_a",
-        customer: "cus_a",
-        externalReference: null,
-        nextDueDate: "2027-10-15",
-        maxPayments: 12,
-        value: 329.9,
-        creditCard: { creditCardToken: "tok_123" },
-      }),
-      "GET /payments?subscription=sub_a&limit=100": () => ({ data: Array.from({ length: 12 }, () => ({ status: "CONFIRMED" })) }),
+  it("parcela de plano em ciclo é um pagamento comum: um mês de acesso, sem consultar as outras cobranças", async () => {
+    const { gateway, calls } = makeGateway({
+      "GET /subscriptions/sub_a": () => ({ id: "sub_a", customer: "cus_a", externalReference: null, nextDueDate: "2027-11-15" }),
     });
     const event = await gateway.handleWebhook(
-      webhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_12", subscription: "sub_a", value: 329.9, dueDate: "2026-10-15" } }),
+      webhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_12", subscription: "sub_a", value: 329.9, dueDate: "2027-10-15" } }),
     );
-    expect(event.termRenewal).toEqual({
-      externalCustomerId: "cus_a",
-      paymentMethodToken: "tok_123",
-      valueCents: 32990,
-      maxPayments: 12,
-      nextDueDate: "2026-11-15", // mês seguinte à última cobrança
-    });
-  });
-
-  it("parcela intermediária do termo (ex.: 5/12) não pede renovação", async () => {
-    const { gateway } = makeGateway({
-      "GET /subscriptions/sub_a": () => ({ id: "sub_a", customer: "cus_a", maxPayments: 12, value: 329.9, creditCard: { creditCardToken: "tok_123" } }),
-      "GET /payments?subscription=sub_a&limit=100": () => ({ data: Array.from({ length: 5 }, () => ({ status: "CONFIRMED" })) }),
-    });
-    const event = await gateway.handleWebhook(
-      webhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_5", subscription: "sub_a", value: 329.9, dueDate: "2026-04-15" } }),
-    );
-    expect(event.termRenewal).toBeUndefined();
-    expect(event.type).toBe("subscription.activated");
-  });
-
-  it("percorrendo o termo parcela a parcela: só a última pede renovação (12 de 12, 3 de 3 e 1 de 1)", async () => {
-    for (const term of [12, 3, 1]) {
-      for (let paid = 1; paid <= term; paid++) {
-        const { gateway } = makeGateway({
-          "GET /subscriptions/sub_a": () => ({ id: "sub_a", customer: "cus_a", maxPayments: term, value: 5, nextDueDate: "2027-01-15", creditCard: { creditCardToken: "tok_123" } }),
-          "GET /payments?subscription=sub_a&limit=100": () => ({ data: Array.from({ length: paid }, () => ({ status: "CONFIRMED" })) }),
-        });
-        const event = await gateway.handleWebhook(
-          webhook({ event: "PAYMENT_CONFIRMED", payment: { id: `pay_${paid}`, subscription: "sub_a", value: 5, dueDate: "2026-12-15" } }),
-        );
-        expect(Boolean(event.termRenewal), `termo de ${term}, parcela ${paid}`).toBe(paid === term);
-      }
-    }
-  });
-
-  it("parcela paga mas ainda não confirmada (PENDING) não conta para fechar o termo", async () => {
-    const { gateway } = makeGateway({
-      "GET /subscriptions/sub_a": () => ({ id: "sub_a", customer: "cus_a", maxPayments: 3, value: 5, creditCard: { creditCardToken: "tok_123" } }),
-      "GET /payments?subscription=sub_a&limit=100": () => ({ data: [{ status: "CONFIRMED" }, { status: "RECEIVED" }, { status: "PENDING" }] }),
-    });
-    const event = await gateway.handleWebhook(
-      webhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_2", subscription: "sub_a", value: 5, dueDate: "2026-12-15" } }),
-    );
-    expect(event.termRenewal).toBeUndefined();
-  });
-
-  it("sem token no gateway, a renovação é pedida sem cartão (o service usa o guardado ou não renova)", async () => {
-    const { gateway } = makeGateway({
-      "GET /subscriptions/sub_a": () => ({ id: "sub_a", customer: "cus_a", maxPayments: 1, value: 5 }),
-      "GET /payments?subscription=sub_a&limit=100": () => ({ data: [{ status: "CONFIRMED" }] }),
-    });
-    const event = await gateway.handleWebhook(
-      webhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_1", subscription: "sub_a", value: 5, dueDate: "2026-12-15" } }),
-    );
-    expect(event.termRenewal).toMatchObject({ paymentMethodToken: null, nextDueDate: "2027-01-15" });
+    expect(event).toMatchObject({ type: "subscription.activated", currentPeriodEnd: "2027-11-15T00:00:00.000Z", payment: { externalId: "pay_12", grossAmountCents: 32990 } });
+    expect(calls.map((call) => call.path)).toEqual(["/subscriptions/sub_a"]);
   });
 
   it("cobrança paga libera um mês a partir do vencimento, mesmo com a próxima cobrança já gerada", async () => {
@@ -447,47 +395,6 @@ describe("handleWebhook", () => {
       );
       expect(event.currentPeriodEnd, due).toBe(`${end}T00:00:00.000Z`);
     }
-  });
-
-  it("pagamento confirmado traz o cartão da assinatura; atraso não traz", async () => {
-    const subs = { "GET /subscriptions/sub_1": () => ({ id: "sub_1", customer: "cus_1", creditCard: { creditCardToken: "tok_9" } }) };
-    const paid = await makeGateway(subs).gateway.handleWebhook(
-      webhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_1", subscription: "sub_1", value: 10, dueDate: "2026-11-28" } }),
-    );
-    expect(paid.paymentMethodToken).toBe("tok_9");
-    const overdue = await makeGateway(subs).gateway.handleWebhook(
-      webhook({ event: "PAYMENT_OVERDUE", payment: { id: "pay_1", subscription: "sub_1", value: 10, dueDate: "2026-11-28" } }),
-    );
-    expect(overdue.paymentMethodToken).toBeNull();
-  });
-
-  it("a renovação descreve o termo pelo número de parcelas", async () => {
-    const { gateway, calls } = makeGateway({ "POST /subscriptions": () => ({ id: "sub_novo" }) });
-    await gateway.renewSubscription({ externalCustomerId: "c", paymentMethodToken: "t", valueCents: 500, maxPayments: 3, nextDueDate: "2027-01-15", externalReference: "a:b" });
-    expect(calls[0].body).toMatchObject({ maxPayments: 3, description: "Renovação do plano (3x)" });
-  });
-
-  it("renewSubscription cria o próximo termo com o token (sem nova entrada de cartão)", async () => {
-    const { gateway, calls } = makeGateway({ "POST /subscriptions": () => ({ id: "sub_novo" }) });
-    const renewed = await gateway.renewSubscription({
-      externalCustomerId: "cus_a",
-      paymentMethodToken: "tok_123",
-      valueCents: 32990,
-      maxPayments: 12,
-      nextDueDate: "2027-11-15",
-      externalReference: "company-1:plan-anual",
-    });
-    expect(renewed.externalSubscriptionId).toBe("sub_novo");
-    expect(calls[0].body).toMatchObject({
-      customer: "cus_a",
-      billingType: "CREDIT_CARD",
-      value: 329.9,
-      cycle: "MONTHLY",
-      maxPayments: 12,
-      nextDueDate: "2027-11-15",
-      creditCardToken: "tok_123",
-      externalReference: "company-1:plan-anual",
-    });
   });
 
   it("pagamento avulso e eventos desconhecidos são ignorados", async () => {
@@ -516,6 +423,23 @@ describe("syncExtraSeats e cancelamento", () => {
       path: "/subscriptions/sub_1",
       body: { value: 138.8, updatePendingPayments: true },
     });
+  });
+
+  it("troca de plano muda o valor, inclusive da cobrança já gerada, e a referência do plano", async () => {
+    const { gateway, calls } = makeGateway({ "PUT /subscriptions/sub_1": () => ({}) });
+    await gateway.changeSubscriptionValue("sub_1", 32990, "company-1:plan-anual");
+    expect(calls[0]).toEqual({
+      method: "PUT",
+      path: "/subscriptions/sub_1",
+      body: { value: 329.9, updatePendingPayments: true, externalReference: "company-1:plan-anual" },
+    });
+  });
+
+  it("data final da assinatura (fidelidade) e retirada dela (renovação religada)", async () => {
+    const { gateway, calls } = makeGateway({ "PUT /subscriptions/sub_1": () => ({}) });
+    await gateway.setSubscriptionEndDate("sub_1", "2027-03-26");
+    await gateway.setSubscriptionEndDate("sub_1", null);
+    expect(calls.map((call) => call.body)).toEqual([{ endDate: "2027-03-26" }, { endDate: null }]);
   });
 
   it("cancela removendo a assinatura no Asaas", async () => {

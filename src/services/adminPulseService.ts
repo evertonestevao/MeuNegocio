@@ -85,7 +85,9 @@ export function buildPulse(companies: PulseCompany[], subscriptions: PulseSubscr
       // O gateway grava a data civil perto da meia-noite UTC: a data é a do próprio texto.
       const date = subscription.current_period_end.slice(0, 10);
       if (date < today || date > limit) return [];
-      const kind = subscription.status === "trialing" ? "trial" : subscription.cancel_at_period_end || !subscription.renews ? "end" : "charge";
+      // Plano em ciclo com a renovação desligada: as parcelas seguem; o acesso só acaba no fim do ciclo.
+      const ending = subscription.cancel_at_period_end || (!subscription.renews && (!subscription.term_ends_at || subscription.term_ends_at.slice(0, 10) <= date));
+      const kind = subscription.status === "trialing" ? "trial" : ending ? "end" : "charge";
       return [{ companyId: company.id, companyName: company.name, date, daysLeft: Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000), kind }];
     })
     .toSorted((a, b) => a.date.localeCompare(b.date) || a.companyName.localeCompare(b.companyName, "pt-BR"))

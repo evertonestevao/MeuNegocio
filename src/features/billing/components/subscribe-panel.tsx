@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { commitmentAgreement } from "@/features/billing/commitment";
 import { formatDate } from "@/lib/dates";
 import { termRenewalLabel } from "@/config/planFeatures";
 import { formatCents } from "@/lib/money";
@@ -122,7 +123,7 @@ export function SubscribePanel({
                 {option.noCharge
                   ? "Acesso liberado, sem cobrança."
                   : option.interval === "year"
-                  ? `${option.termPayments}x de ${formatCents(option.monthlyCents)}/mês no cartão. Renova sozinho${option.termPayments === 12 ? "" : ` ${termRenewalLabel(option.termPayments)}`}.`
+                  ? `${option.termPayments}x de ${formatCents(option.monthlyCents)}/mês no cartão. Compromisso de ${option.termPayments} meses; renova sozinho${option.termPayments === 12 ? "" : ` ${termRenewalLabel(option.termPayments)}`}.`
                   : "Cobrança todo mês. Cancele quando quiser."}
               </span>
             </button>
@@ -151,6 +152,13 @@ export function SubscribePanel({
         <input type="hidden" name="companyId" value={companyId} />
         <input type="hidden" name="planId" value={plan.id} />
         {withTrial ? <input type="hidden" name="trial" value="1" /> : null}
+        {!noCharge && plan.interval === "year" ? (
+          // Fidelidade do plano em ciclo: aceite obrigatório antes de pagar, conferido também no servidor.
+          <label className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
+            <input key={plan.id} type="checkbox" name="commitment" value="1" required className="mt-1" />
+            <span>{commitmentAgreement(plan.termPayments)}</span>
+          </label>
+        ) : null}
         {state?.error ? (
           <Alert variant="destructive">
             <AlertDescription>{state.error}</AlertDescription>

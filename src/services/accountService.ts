@@ -72,6 +72,13 @@ export function planAccountDeletion(memberships: AccountMembership[]): AccountDe
       plan.blockers.push(`Cancele a assinatura de "${membership.companyName}".`);
       continue;
     }
+    if (membership.commitmentEndsAt) {
+      // Cancelada no meio do ciclo: as parcelas restantes ainda são cobradas. Excluir a conta agora
+      // deixaria cobranças sem ninguém ver o sistema.
+      const until = new Date(membership.commitmentEndsAt).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+      plan.blockers.push(`O plano de "${membership.companyName}" tem parcelas até ${until}. Exclua a conta depois dessa data ou fale com o suporte.`);
+      continue;
+    }
     plan.companiesToClose.push(membership);
   }
   return plan;

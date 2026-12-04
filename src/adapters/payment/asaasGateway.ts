@@ -5,8 +5,6 @@ import type {
   ExtraSeatsUpdate,
   NormalizedPaymentEvent,
   PaymentEventType,
-  RenewedSubscription,
-  RenewSubscriptionParams,
   WebhookRequest,
 } from "@/types/billing";
 import type { PaymentGateway } from "./PaymentGateway";
@@ -22,9 +20,14 @@ import type { PaymentGateway } from "./PaymentGateway";
  *    cadastra o cartão agora e só é cobrado no fim do teste — por isso o teste
  *    exige cartão (billingType CREDIT_CARD). `externalReference` leva
  *    "<companyId>:<planId>" para o webhook achar a empresa.
- *  - Checkout ANUAL: continua como Link de Pagamento PARCELADO, em até 12x no
- *    cartão: uma compra única, sem assinatura no Asaas, que dá 12 meses de
- *    acesso e não renova.
+ *  - Plano em CICLO (anual em 12x, semestral, trimestral): o mesmo checkout, com
+ *    o valor da parcela (total ÷ parcelas), só no cartão e SEM limite de
+ *    cobranças. O ciclo (compromisso) é controlado no sistema (term_ends_at):
+ *    renovar é só seguir cobrando; cancelar no meio põe uma data final na
+ *    assinatura, e as parcelas restantes seguem até o fim do ciclo.
+ *  - Troca de plano: muda o valor da assinatura (inclusive da cobrança já gerada),
+ *    sem pedir o cartão de novo. O Asaas não devolve o token do cartão em
+ *    produção, por isso nada aqui depende dele.
  *  - Webhook: autenticado pelo header `asaas-access-token` (token definido
  *    ao cadastrar o webhook no painel). CHECKOUT_PAID cria a assinatura em teste
  *    (trialing) antes da primeira cobrança; pagamento confirmado de uma
@@ -35,7 +38,7 @@ import type { PaymentGateway } from "./PaymentGateway";
  *  - Portal: o Asaas não tem portal de autogestão — getPortalUrl devolve null.
  */
 
-/** Ciclo do anual: por padrão 12 cobranças mensais (termo), depois renova. O plano pode ter menos parcelas. */
+/** Ciclo do anual: por padrão 12 cobranças mensais. O plano pode ter menos parcelas. */
 const DEFAULT_TERM_PAYMENTS = 12;
 
 /** Expiração do checkout hospedado, em minutos (limite do Asaas: 10 a 1440). */
@@ -57,18 +60,21 @@ function checkoutBillingTypes(methods: string[]): Array<"CREDIT_CARD" | "PIX"> {
   return types.length > 0 ? types : ["CREDIT_CARD"];
 }
 
-function ymd(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+/** Data (YYYY-MM-DD) no fuso de Brasília, o do Asaas. */
+function ymdInBrasilia(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-/** Data (YYYY-MM-DD, fuso local do servidor) daqui a `days` dias — nextDueDate do Asaas. */
+/**
+ * Data (YYYY-MM-DD) daqui a `days` dias, no calendário de Brasília — nextDueDate do Asaas. O servidor
+ * roda em UTC: depois das 21h em Brasília, "hoje" pelo UTC já é amanhã, e a cobrança "de hoje" iria
+ * para o dia seguinte (a assinatura entraria como se estivesse em teste).
+ */
 function dueDateString(days: number, now: Date = new Date()): string {
-  const date = new Date(now);
-  date.setDate(date.getDate() + Math.max(0, Math.trunc(days)));
-  return ymd(date);
+  const today = ymdInBrasilia(now);
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + Math.max(0, Math.trunc(days)));
+  return date.toISOString().slice(0, 10);
 }
 
 /** Data (YYYY-MM-DD) `months` meses depois de uma data "YYYY-MM-DD" ou timestamp. */
@@ -173,12 +179,6 @@ interface AsaasSubscription {
   nextDueDate?: string;
   /** Id do checkout que originou a assinatura — como a ligamos ao CHECKOUT_PAID. */
   checkoutSession?: string | null;
-  /** Nº máximo de cobranças do termo (12 no anual). Ausente/nulo = sem termo fixo. */
-  maxPayments?: number | null;
-  /** Valor da cobrança (reais). */
-  value?: number;
-  /** Cartão tokenizado da assinatura, usado para renovar o termo. */
-  creditCard?: { creditCardToken?: string | null } | null;
 }
 
 interface AsaasRefund {
@@ -299,8 +299,6 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
         currentPeriodEnd: firstChargeIso,
         trialEndsAt: inTrial ? firstChargeIso : null,
         gatewayProvider: "asaas",
-        // Token do cartão para renovar o termo (anual em 12x) sem nova entrada de cartão.
-        paymentMethodToken: subscription.creditCard?.creditCardToken ?? null,
       };
     }
 
@@ -384,9 +382,6 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
     // (findSubscriptionByExternalId no service), então seguimos mesmo sem reference —
     // é a cobrança real (fim do teste ou renovação) que ativa/renova a assinatura.
     const reference = await resolveReference(subscription, payment.paymentLink);
-    // Termo (anual em 12x): na última parcela paga, prepara a renovação. Conta as
-    // cobranças pagas no Asaas (fonte da verdade, imune a webhook duplicado).
-    const termRenewal = paid ? await detectTermRenewal(payment.subscription, subscription, payment.dueDate) : undefined;
     return {
       ...base,
       type,
@@ -399,51 +394,17 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
       // anual em parcelas). Não usar subscription.nextDueDate: o Asaas gera a cobrança seguinte logo
       // após o pagamento e esse campo já aponta para a outra, o que daria dois meses de acesso.
       currentPeriodEnd: payment.dueDate ? dateToIso(dueDateMonthsAfter(payment.dueDate, 1)) : null,
-      // O cartão só ganha token depois da 1ª cobrança (no teste ainda não existe no CHECKOUT_PAID).
-      // Guardado a cada pagamento: troca de plano e renovação do termo usam o cartão salvo.
-      paymentMethodToken: paid ? (subscription.creditCard?.creditCardToken ?? null) : null,
       // Só pagamento confirmado gera comissão. CONFIRMED e RECEIVED da mesma cobrança
       // têm o mesmo id, e o par único no banco evita o lançamento duplicado.
       payment: paid && payment.id && payment.value ? { externalId: payment.id, grossAmountCents: toCents(payment.value) } : undefined,
-      termRenewal,
     };
   }
 
   /**
-   * Última parcela de um termo (anual em 12x) paga? Conta as cobranças pagas no
-   * Asaas; quando chega a maxPayments, devolve os dados para criar o próximo termo
-   * com o cartão tokenizado. Sem termo (maxPayments nulo), não renova.
-   */
-  async function detectTermRenewal(
-    subscriptionId: string,
-    subscription: AsaasSubscription,
-    lastDueDate: string | undefined,
-  ): Promise<NormalizedPaymentEvent["termRenewal"]> {
-    const maxPayments = subscription.maxPayments ?? null;
-    // Sem token aqui, o service usa o cartão guardado na assinatura (ou não renova).
-    const token = subscription.creditCard?.creditCardToken ?? null;
-    if (!maxPayments || !subscription.customer || !lastDueDate) return undefined;
-    const payments = await asaasRequest<{ data?: Array<{ status?: string }> }>(
-      `/payments?subscription=${subscriptionId}&limit=100`,
-      "GET",
-    );
-    const paidCount = (payments.data ?? []).filter((p) => p.status === "CONFIRMED" || p.status === "RECEIVED").length;
-    if (paidCount < maxPayments) return undefined;
-    return {
-      externalCustomerId: subscription.customer,
-      paymentMethodToken: token,
-      valueCents: toCents(subscription.value ?? 0),
-      maxPayments,
-      // Próximo termo começa no mês seguinte à última cobrança.
-      nextDueDate: dueDateMonthsAfter(lastDueDate, 1),
-    };
-  }
-
-  /**
-   * Checkout hospedado com assinatura (1ª cobrança em nextDueDate). Mensal: valor do
-   * plano, renovação infinita. Anual: valor por mês (total ÷ parcelas do plano, 12 por padrão)
-   * com maxPayments = parcelas (termo); ao fim do termo, o webhook renova criando o próximo
-   * termo com o cartão tokenizado. Anual é sempre no cartão (precisa tokenizar para renovar).
+   * Checkout hospedado com assinatura (1ª cobrança em nextDueDate), sempre sem fim. Mensal: valor do
+   * plano. Em ciclo: valor da parcela (total ÷ parcelas do plano, 12 por padrão), só no cartão. O fim do
+   * ciclo e a fidelidade ficam no sistema (term_ends_at); a assinatura no Asaas só ganha data final
+   * quando o cliente desliga a renovação.
    */
   async function createSubscriptionCheckout(params: CreateCheckoutParams): Promise<CheckoutSession> {
     const annual = params.plan.billingInterval === "year";
@@ -476,8 +437,8 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
         // Primeira cobrança: hoje + dias de teste. 0 dias = cobra hoje. Vale também no plano em ciclo:
         // a 1ª parcela é que fica para depois do teste.
         nextDueDate: dueDateString(trialDays),
-        // Anual: termo de 12 cobranças. Mensal: sem limite (renova sozinho).
-        ...(annual ? { maxPayments: termPayments } : {}),
+        // Sem maxPayments, também no ciclo: uma assinatura com fim exigiria criar outra a cada ciclo,
+        // o que depende do token do cartão (o Asaas não o devolve em produção).
       },
       // Sem customerData: a página do Asaas coleta nome, CPF, telefone e endereço do
       // comprador. Enviar customerData parcial é recusado (exige todos esses campos).
@@ -492,30 +453,24 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
     supportsTrial: true,
 
     async createCheckout(params: CreateCheckoutParams): Promise<CheckoutSession> {
-      // Mensal e anual vão pelo checkout com assinatura. O anual é cobrado em 12
-      // parcelas mensais (termo) e renova; o mensal renova sozinho.
+      // Mensal e em ciclo vão pelo checkout com assinatura mensal sem fim. O ciclo é do sistema.
       return createSubscriptionCheckout(params);
     },
 
-    async renewSubscription(params: RenewSubscriptionParams): Promise<RenewedSubscription> {
-      // Cria o próximo termo com o cartão tokenizado (sem nova entrada de cartão).
-      // nextDueDate futuro: a 1ª cobrança do novo termo acontece na data, não agora.
-      const sub = await asaasRequest<{ id: string }>("/subscriptions", "POST", {
-        customer: params.externalCustomerId,
-        billingType: "CREDIT_CARD",
-        value: toReais(params.valueCents),
-        cycle: "MONTHLY",
-        ...(params.maxPayments ? { maxPayments: params.maxPayments } : {}),
-        nextDueDate: params.nextDueDate,
-        creditCardToken: params.paymentMethodToken,
-        externalReference: params.externalReference,
-        description: params.maxPayments ? `Renovação do plano (${params.maxPayments}x)` : "Plano mensal",
+    async changeSubscriptionValue(externalSubscriptionId: string, valueCents: number, externalReference: string): Promise<void> {
+      // updatePendingPayments: a cobrança já gerada (o Asaas gera a seguinte logo após o pagamento)
+      // também muda. Testado no sandbox: cartão, datas e o que já foi pago continuam iguais.
+      await asaasRequest(`/subscriptions/${externalSubscriptionId}`, "PUT", {
+        value: toReais(valueCents),
+        updatePendingPayments: true,
+        externalReference,
       });
-      return {
-        externalSubscriptionId: sub.id,
-        // Acesso coberto até o fim do novo termo.
-        currentPeriodEnd: dateToIso(dueDateMonthsAfter(params.nextDueDate, params.maxPayments ?? 1)),
-      };
+    },
+
+    async setSubscriptionEndDate(externalSubscriptionId: string, endDate: string | null): Promise<void> {
+      // Testado no sandbox: aceita a data e também null (tira a data final). Uma cobrança já gerada com
+      // vencimento depois da data NÃO é apagada: quem chama garante que a data cobre só o ciclo atual.
+      await asaasRequest(`/subscriptions/${externalSubscriptionId}`, "PUT", { endDate });
     },
 
     async cancelSubscription(externalSubscriptionId: string): Promise<void> {

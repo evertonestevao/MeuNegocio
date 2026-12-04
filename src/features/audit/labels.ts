@@ -70,6 +70,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "subscription.updated": "Assinatura alterada",
   "subscription.canceled": "Assinatura cancelada",
   "subscription.switch_scheduled": "Troca de plano agendada",
+  "subscription.renewal_disabled": "Renovação do plano desligada (parcelas seguem até o fim do ciclo)",
+  "subscription.renewal_resumed": "Renovação do plano religada",
   "payment_card.created": "Cartão cadastrado",
   "payment_card.updated": "Cartão alterado",
   "payment_card.deleted": "Cartão excluído",

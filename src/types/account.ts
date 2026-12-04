@@ -9,6 +9,8 @@ export interface AccountMembership {
   activeMembers: number;
   /** Status da assinatura (só preenchido quando o usuário é owner). */
   subscriptionStatus: SubscriptionStatus | null;
+  /** Plano em ciclo com a renovação desligada: as parcelas seguem até esta data (fidelidade). */
+  commitmentEndsAt?: string | null;
 }
 
 /** Arquivo de portabilidade (LGPD, art. 18, V): dados pessoais do titular. */

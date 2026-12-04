@@ -8,6 +8,7 @@ import { getServerEnv } from "@/config/env";
 import { PLAN_FEATURES, describePlanFeature, isNoChargePlan, planMonthlyCents, planTermPayments, plansForSale, switchablePlans } from "@/config/planFeatures";
 import {
   CancelSubscriptionButton,
+  ResumeRenewalButton,
   SubscribeButton,
   SwitchPlanButton,
 } from "@/features/billing/components/plan-actions";
@@ -17,7 +18,15 @@ import { getSupabaseServerClient } from "@/server/supabase-server";
 import { formatCents } from "@/lib/money";
 import { nextChargeNotice } from "@/features/billing/charge-notice";
 import { getActiveTenant } from "@/server/tenant";
-import { createBillingService, hasPlanAccess, isCardlessTrial, isPilotSubscription } from "@/services/billingService";
+import {
+  createBillingService,
+  hasCommitment,
+  hasPlanAccess,
+  isCardlessTrial,
+  isEndingAtTermEnd,
+  isPilotSubscription,
+  remainingInstallments,
+} from "@/services/billingService";
 import { permissionService } from "@/services/permissionService";
 import type { Plan } from "@/types/database";
 
@@ -34,6 +43,11 @@ export const metadata: Metadata = { title: "Assinatura" };
 function formatPrice(plan: Plan): string {
   if (plan.price_cents === 0) return "Grátis";
   return `${formatCents(planMonthlyCents(plan), plan.currency)}/mês`;
+}
+
+/** Data de cobrança: o gateway manda o dia (meia-noite UTC), então é lida em UTC para não voltar um dia. */
+function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 }
 
 function featureList(plan: Plan): string[] {
@@ -76,7 +90,10 @@ export default async function BillingPage() {
   const hasActiveSubscription =
     !inPilot && subscription != null && subscription.renews && ["trialing", "active", "past_due"].includes(subscription.status);
   const inTrial = isCardlessTrial(subscription) && hasPlanAccess(subscription!);
-  const prepaidWithAccess = subscription != null && !inTrial && !subscription.renews && subscription.status !== "canceled" && hasPlanAccess(subscription);
+  // Plano em ciclo com a renovação desligada: as parcelas seguem até o fim do ciclo.
+  const endingAtTermEnd = subscription != null && isEndingAtTermEnd(subscription);
+  const prepaidWithAccess =
+    subscription != null && !inTrial && !endingAtTermEnd && !subscription.renews && subscription.status !== "canceled" && hasPlanAccess(subscription);
   const canceledWithAccess =
     subscription != null && subscription.status === "canceled" && hasPlanAccess(subscription);
 
@@ -85,6 +102,19 @@ export default async function BillingPage() {
   const switchMode = subscription != null && hasActiveSubscription && subscription.status === "active" && Boolean(subscription.external_subscription_id);
   const subscribedPlan = (subscription && plans.find((plan) => plan.id === subscription.plan_id)) ?? currentPlan;
   const scheduledPlan = subscription?.scheduled_plan_id ? plans.find((plan) => plan.id === subscription.scheduled_plan_id) : undefined;
+  // Valor de cada cobrança e parcelas do ciclo do plano assinado (o preço contratado, não o de tabela).
+  const installmentCents = subscribedPlan && subscription ? planMonthlyCents(subscribedPlan, subscription.contracted_price_cents) : 0;
+  const termPayments = subscribedPlan ? planTermPayments(subscribedPlan) : 1;
+  const chargeNotice = nextChargeNotice(subscription, installmentCents, termPayments);
+  const commitment =
+    subscription && subscribedPlan && hasCommitment(subscription)
+      ? {
+          termEnd: formatDay(subscription.term_ends_at!),
+          remaining: remainingInstallments(subscription),
+          installment: formatCents(installmentCents, subscribedPlan.currency),
+          planName: subscribedPlan.name,
+        }
+      : null;
   const plansToShow =
     switchMode && subscribedPlan && subscription
       ? switchablePlans(subscribedPlan, planMonthlyCents(subscribedPlan, subscription.contracted_price_cents), plansForSale(plans))
@@ -103,7 +133,7 @@ export default async function BillingPage() {
           Plano atual: <span className="font-medium text-foreground">{currentPlan?.name ?? "—"}</span>
           {subscription ? ` · assinatura ${SUBSCRIPTION_STATUS_LABEL[subscription.status]}` : " · sem assinatura"}
         </p>
-        {nextChargeNotice(subscription) ? <p className="mt-1 text-sm text-muted-foreground">{nextChargeNotice(subscription)}</p> : null}
+        {chargeNotice ? <p className="mt-1 text-sm text-muted-foreground">{chargeNotice}</p> : null}
         {inPilot ? (
           <p className="mt-1 text-sm text-muted-foreground">
             Sua empresa tem acesso liberado, sem cobrança e sem data para acabar. Quando ele terminar, você escolhe o plano na tela de
@@ -112,7 +142,7 @@ export default async function BillingPage() {
         ) : null}
         {inTrial ? (
           <p className="mt-1 text-sm text-muted-foreground">
-            Teste grátis até {new Date(subscription!.current_period_end!).toLocaleDateString("pt-BR")}, sem cobrança.{" "}
+            Teste grátis até {formatDay(subscription!.current_period_end!)}, sem cobrança.{" "}
             <Link href="/assinar" className="font-medium text-primary hover:underline">
               Assinar agora
             </Link>
@@ -120,21 +150,21 @@ export default async function BillingPage() {
         ) : null}
         {prepaidWithAccess ? (
           <p className="mt-1 text-sm text-muted-foreground">
-            Plano pago até {new Date(subscription.current_period_end!).toLocaleDateString("pt-BR")}, sem renovação automática.
+            Plano pago até {formatDay(subscription.current_period_end!)}, sem renovação automática.
             Depois disso, contrate de novo para continuar.
           </p>
         ) : null}
         {subscription?.scheduled_plan_id ? (
           <p className="mt-1 text-sm text-muted-foreground">
             Troca agendada para {scheduledPlan?.name ?? "outro plano"} em{" "}
-            {new Date(subscription.scheduled_change_at ?? subscription.current_period_end!).toLocaleDateString("pt-BR")}, quando o período atual
-            termina. Até lá, nada muda.
+            {formatDay(subscription.scheduled_change_at ?? subscription.current_period_end!)}, quando{" "}
+            {subscription.term_ends_at && termPayments > 1 ? "o ciclo atual" : "o período atual"} termina. Até lá, nada muda.
           </p>
         ) : null}
         {canceledWithAccess ? (
           <p className="mt-1 text-sm text-muted-foreground">
             Assinatura cancelada. Acesso ao plano até{" "}
-            {new Date(subscription.current_period_end!).toLocaleDateString("pt-BR")}. Depois disso, o acesso
+            {formatDay(subscription.current_period_end!)}. Depois disso, o acesso
             fica pausado até assinar de novo, e os dados continuam guardados.
           </p>
         ) : null}
@@ -184,7 +214,9 @@ export default async function BillingPage() {
             {subscription?.scheduled_plan_id
               ? "Você já tem uma troca agendada. Ela entra no fim do período."
               : plansToShow.length > 0
-                ? "A troca vale no fim do período já pago: até lá você segue no plano atual, e a nova cobrança começa na data."
+                ? termPayments > 1 && subscription?.term_ends_at
+                  ? `A troca vale no fim do ciclo atual, em ${formatDay(subscription.term_ends_at)}: até lá as parcelas seguem no plano atual, e a nova cobrança começa na data.`
+                  : "A troca vale no fim do período já pago: até lá você segue no plano atual, e a nova cobrança começa na data."
                 : "Não há plano com mensalidade ou período maior para trocar."}
           </p>
         </div>
@@ -205,7 +237,8 @@ export default async function BillingPage() {
                   {formatPrice(plan)}
                   {plan.billing_interval === "year" ? (
                     <span className="block text-sm font-normal text-muted-foreground">
-                      {planTermPayments(plan)}x no cartão, total de {formatCents(plan.price_cents, plan.currency)} no ciclo. Renova sozinho ao fim do ciclo; cancele quando quiser.
+                      {planTermPayments(plan)}x no cartão, total de {formatCents(plan.price_cents, plan.currency)} no ciclo. Compromisso de{" "}
+                      {planTermPayments(plan)} meses; renova sozinho ao fim do ciclo.
                     </span>
                   ) : null}
                 </CardDescription>
@@ -226,13 +259,16 @@ export default async function BillingPage() {
                       <Badge variant="secondary">Plano padrão sem assinatura</Badge>
                     ) : null
                   ) : switchMode ? (
-                    subscription?.scheduled_plan_id ? null : <SwitchPlanButton planId={plan.id} />
+                    subscription?.scheduled_plan_id ? null : (
+                      <SwitchPlanButton planId={plan.id} commitmentMonths={planTermPayments(plan) > 1 ? planTermPayments(plan) : null} />
+                    )
                   ) : (
                     <SubscribeButton
                       planId={plan.id}
                       isFakeGateway={isFakeGateway}
                       // Cancelada: ainda é o plano em uso, mas pode assinar de novo.
                       isCurrent={isCurrent && !canceledWithAccess}
+                      commitmentMonths={planTermPayments(plan) > 1 ? planTermPayments(plan) : null}
                     />
                   )}
                 </div>
@@ -247,11 +283,31 @@ export default async function BillingPage() {
           <CardHeader>
             <CardTitle>Gerenciar assinatura</CardTitle>
             <CardDescription>
-              O cancelamento mantém o acesso até o fim do período já pago.
+              {commitment
+                ? `O plano ${commitment.planName} tem compromisso até ${commitment.termEnd}: cancelar desliga a renovação, e as parcelas restantes seguem até lá.`
+                : "O cancelamento mantém o acesso até o fim do período já pago."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <CancelSubscriptionButton accessUntil={subscription?.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString("pt-BR") : "o fim do período"} />
+            <CancelSubscriptionButton
+              accessUntil={subscription?.current_period_end ? formatDay(subscription.current_period_end) : "o fim do período"}
+              commitment={commitment}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {endingAtTermEnd ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Renovação desligada</CardTitle>
+            <CardDescription>
+              O plano termina em {formatDay(subscription!.term_ends_at!)}, no fim do ciclo. Mudou de ideia? Religue a renovação e o plano continua
+              depois dessa data, no mesmo cartão.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResumeRenewalButton />
           </CardContent>
         </Card>
       ) : null}

@@ -17,8 +17,8 @@ import { getSupabaseAdminClient } from "@/server/supabase-admin";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { getActiveTenant, getTenantService } from "@/server/tenant";
 import { isOnboardingPending } from "@/server/signupFlow";
-import { isNoChargePlan } from "@/config/planFeatures";
-import { CARDLESS_TRIAL_OFFERED, createBillingService, hasPlanAccess, isCardlessTrial, isPilotSubscription, trialEndsAt } from "@/services/billingService";
+import { isNoChargePlan, planMonthlyCents, planTermPayments } from "@/config/planFeatures";
+import { CARDLESS_TRIAL_OFFERED, createBillingService, hasPlanAccess, isEndingAtTermEnd, isPilotSubscription, trialEndsAt } from "@/services/billingService";
 import { permissionService } from "@/services/permissionService";
 import { createUserService } from "@/services/userService";
 import type { NormalizedPaymentEvent } from "@/types/billing";
@@ -68,12 +68,21 @@ export async function checkoutAction(
     if (isNoChargePlan(plan)) {
       throw new AppError("conflict", "Este plano não tem cobrança: ative-o na tela de assinar.");
     }
+    // Plano em ciclo tem fidelidade: o aceite é conferido aqui também, não só no navegador.
+    const commitmentMonths = planTermPayments(plan) > 1 ? planTermPayments(plan) : null;
+    if (commitmentMonths && formData.get("commitment") !== "1") {
+      throw new AppError("validation_error", `Confirme que entendeu o compromisso de ${commitmentMonths} meses do plano.`);
+    }
 
     // Quem já tem assinatura paga com renovação automática troca de plano pela tela de troca (vale no fim
     // do período). Uma segunda assinatura no gateway cobraria o cliente em dobro.
     const current = await repo.getActiveSubscription(companyId);
     if (isPilotSubscription(current)) {
       throw new AppError("conflict", "Sua empresa tem acesso liberado. Quando ele terminar, você escolhe o plano aqui.");
+    }
+    if (current && isEndingAtTermEnd(current)) {
+      // As parcelas do ciclo ainda correm no gateway: uma assinatura nova cobraria em dobro.
+      throw new AppError("conflict", "Seu plano segue até o fim do ciclo, com a renovação desligada. Para continuar depois, use \"Manter a renovação\" na página Assinatura.");
     }
     if (current?.renews && current.external_subscription_id && ["active", "past_due"].includes(current.status) && hasPlanAccess(current)) {
       throw new AppError("conflict", "Você já tem uma assinatura ativa. Para mudar de plano, use a troca de plano.");
@@ -111,7 +120,8 @@ export async function checkoutAction(
       companyId,
       action: "subscription.checkout_started",
       entityType: "subscription",
-      metadata: { plan_id: planId, gateway: gateway.name },
+      // Aceite do compromisso do plano em ciclo, com a data, como prova do que foi mostrado.
+      metadata: { plan_id: planId, gateway: gateway.name, ...(commitmentMonths ? { commitment_months: commitmentMonths } : {}) },
     });
   } catch (err) {
     return toActionError(err);
@@ -166,6 +176,10 @@ export async function scheduleSwitchAction(
     const userRepo = createSupabaseBillingRepository(await getSupabaseServerClient());
     const target = await userRepo.getPlanById(planId);
     if (!target) throw new AppError("not_found", "Plano não encontrado");
+    const commitmentMonths = planTermPayments(target) > 1 ? planTermPayments(target) : null;
+    if (commitmentMonths && formData.get("commitment") !== "1") {
+      throw new AppError("validation_error", `Confirme que entendeu o compromisso de ${commitmentMonths} meses do plano.`);
+    }
 
     const service = createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient()));
     const updated = await service.scheduleSwitch(companyId, target, getPaymentGateway());
@@ -174,7 +188,12 @@ export async function scheduleSwitchAction(
       action: "subscription.switch_scheduled",
       entityType: "subscription",
       entityId: updated.id,
-      metadata: { from_plan_id: updated.plan_id, to_plan_id: target.id, at: updated.scheduled_change_at },
+      metadata: {
+        from_plan_id: updated.plan_id,
+        to_plan_id: target.id,
+        at: updated.scheduled_change_at,
+        ...(commitmentMonths ? { commitment_months: commitmentMonths } : {}),
+      },
     });
     revalidatePath("/dashboard/billing");
     return { success: "Troca agendada para o fim do período" };
@@ -220,26 +239,22 @@ export async function activateFakePlanAction(
       throw new AppError("not_found", "Plano não encontrado");
     }
     await linkCompanyAtCheckout(companyId, planId);
-    const annual = plan.billing_interval === "year";
-    // Ambiente de teste: o ciclo dura o ano (12 parcelas) ou o número de meses do plano.
-    const cycleDays = annual ? (plan.term_payments === 12 ? 365 : plan.term_payments * 30) : 30;
     // Teste com cartão simulado: em teste até o sétimo dia, quando o gateway cobraria.
     const trial = formData.get("trial") === "1" && (await getCompanyAccess(companyId)).trialAvailable ? trialEndsAt() : null;
     const event: NormalizedPaymentEvent = {
       type: "subscription.activated",
       gateway: "fake",
-      // Cada compra anual é uma nova, como no parcelamento real.
-      externalSubscriptionId: annual ? `fake_ins_${randomUUID()}` : `fake_${companyId}`,
+      // Como no Asaas: mensal ou em ciclo, uma assinatura mensal (o ciclo é do sistema).
+      externalSubscriptionId: `fake_${companyId}`,
       externalCustomerId: `fake_cus_${companyId}`,
       companyId,
       planId,
       currentPeriodStart: new Date().toISOString(),
-      currentPeriodEnd: trial ?? new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000).toISOString(),
+      currentPeriodEnd: trial ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       cancelAtPeriodEnd: false,
-      nonRenewing: annual,
       trialEndsAt: trial,
       // No teste nada é cobrado: sem pagamento, sem comissão.
-      payment: trial ? undefined : { externalId: `fake_pay_${randomUUID()}`, grossAmountCents: plan.price_cents },
+      payment: trial ? undefined : { externalId: `fake_pay_${randomUUID()}`, grossAmountCents: planMonthlyCents(plan) },
     };
     await billing.applyPaymentEvent(event);
     await getCommissionService().processEvent(event);
@@ -282,36 +297,25 @@ export async function cancelSubscriptionAction(
     }
 
     // service_role: usuário não escreve em subscriptions; requireOwner já validou o ator.
-    const repo = createSupabaseBillingRepository(getSupabaseAdminClient());
-    const subscription = await repo.getActiveSubscription(companyId);
-    if (!subscription) {
-      throw new AppError("not_found", "Nenhuma assinatura ativa");
+    const service = createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient()));
+    const { subscription, keepsChargingUntil } = await service.cancelSubscription(companyId, getPaymentGateway());
+    if (keepsChargingUntil) {
+      // Fidelidade: só a renovação foi desligada. O vínculo com o revendedor segue enquanto houver parcela.
+      await recordAudit({
+        companyId,
+        action: "subscription.renewal_disabled",
+        entityType: "subscription",
+        entityId: subscription.id,
+        metadata: {
+          plan_id: subscription.plan_id,
+          term_ends_at: keepsChargingUntil,
+          reason: parsed.data.reason,
+          ...(parsed.data.comment ? { comment: parsed.data.comment } : {}),
+        },
+      });
+      revalidatePath("/dashboard/billing");
+      return { success: "Renovação desligada. O plano segue até o fim do ciclo." };
     }
-
-    if (isPilotSubscription(subscription)) {
-      throw new AppError("conflict", "O seu acesso é liberado, sem cobrança, e não há o que cancelar. Quem o encerra é o suporte.");
-    }
-    if (isCardlessTrial(subscription)) {
-      throw new AppError("conflict", "O teste grátis termina sozinho, sem cobrança. Não há nada a cancelar.");
-    }
-    if (!subscription.renews) {
-      throw new AppError("conflict", "Esta compra é parcelada e não renova sozinha. Para desistir, fale com o suporte.");
-    }
-
-    const gateway = getPaymentGateway();
-    if (subscription.scheduled_external_subscription_id) {
-      // Troca agendada: a assinatura antiga já foi encerrada; a do plano novo também precisa parar.
-      await gateway.cancelSubscription(subscription.scheduled_external_subscription_id);
-    } else if (subscription.external_subscription_id) {
-      await gateway.cancelSubscription(subscription.external_subscription_id);
-    }
-    await repo.updateSubscription(subscription.id, {
-      status: "canceled",
-      cancel_at_period_end: true,
-      scheduled_plan_id: null,
-      scheduled_change_at: null,
-      scheduled_external_subscription_id: null,
-    });
     // O webhook também encerra; aqui cobre gateway sem webhook de cancelamento. Idempotente.
     await endCompanyResellerLink(companyId);
     await recordAudit({
@@ -327,6 +331,30 @@ export async function cancelSubscriptionAction(
     });
     revalidatePath("/dashboard/billing");
     return { success: "Assinatura cancelada" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+/** Religa a renovação do plano em ciclo que tinha sido cancelado (antes do fim do ciclo). */
+export async function resumeRenewalAction(
+  _prev: ActionState | undefined,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const companyId = String(formData.get("companyId") ?? "");
+    await requireOwner(companyId);
+    const service = createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient()));
+    const subscription = await service.resumeRenewal(companyId, getPaymentGateway());
+    await recordAudit({
+      companyId,
+      action: "subscription.renewal_resumed",
+      entityType: "subscription",
+      entityId: subscription.id,
+      metadata: { plan_id: subscription.plan_id },
+    });
+    revalidatePath("/dashboard/billing");
+    return { success: "Renovação religada" };
   } catch (err) {
     return toActionError(err);
   }

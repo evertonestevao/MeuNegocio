@@ -54,18 +54,30 @@ export function createSupabaseAccountRepository(client: SupabaseClient): Account
           }
 
           let subscriptionStatus: SubscriptionStatus | null = null;
+          let commitmentEndsAt: string | null = null;
           if (role === "owner") {
             const { data: subscription, error: subError } = await client
               .from("subscriptions")
-              .select("status, renews, external_subscription_id")
+              .select("status, renews, external_subscription_id, term_ends_at")
               .eq("company_id", companyId)
               .is("deleted_at", null)
-              .maybeSingle<{ status: SubscriptionStatus; renews: boolean; external_subscription_id: string | null }>();
+              .maybeSingle<{ status: SubscriptionStatus; renews: boolean; external_subscription_id: string | null; term_ends_at: string | null }>();
             if (subError) {
               throw new AppError("internal_error", "Falha ao checar assinatura", subError);
             }
             // Compra parcelada e plano piloto (sem gateway) não têm o que cancelar: não impedem excluir a conta.
             subscriptionStatus = subscription?.renews && subscription.external_subscription_id ? subscription.status : null;
+            // Plano em ciclo com a renovação desligada: ainda há parcelas até o fim do ciclo.
+            if (
+              subscription &&
+              !subscription.renews &&
+              subscription.external_subscription_id &&
+              subscription.term_ends_at &&
+              ["active", "past_due"].includes(subscription.status) &&
+              new Date(subscription.term_ends_at) > new Date()
+            ) {
+              commitmentEndsAt = subscription.term_ends_at;
+            }
           }
 
           return {
@@ -74,6 +86,7 @@ export function createSupabaseAccountRepository(client: SupabaseClient): Account
             role,
             activeMembers: count ?? 0,
             subscriptionStatus,
+            commitmentEndsAt,
           };
         }),
       );

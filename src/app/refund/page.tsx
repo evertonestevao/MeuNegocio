@@ -11,7 +11,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "2. Cancelamento",
-    body: "O proprietário da empresa pode cancelar a assinatura a qualquer momento na página de Assinatura do painel. Não há novas cobranças, e o plano continua até o fim do período já pago, informado nessa página. Depois disso, o acesso ao painel fica pausado até assinar de novo.\nO plano anual é uma compra de 12 meses em até 12x no cartão: não renova sozinho, e as parcelas continuam até o fim, mesmo sem uso. Para desistir, use o canal da seção 6. Assinar de novo nesse intervalo inicia uma nova cobrança.",
+    body: "O proprietário da empresa pode cancelar a assinatura a qualquer momento na página de Assinatura do painel.\nPlano mensal: não há novas cobranças, e o plano continua até o fim do período já pago, informado nessa página. Depois disso, o acesso ao painel fica pausado até assinar de novo.\nPlano anual (e os demais planos em ciclo, como trimestral e semestral): é um compromisso pelo número de meses do ciclo (12 no anual), pago em parcelas mensais no cartão, que renova sozinho ao fim de cada ciclo. Cancelar no meio do ciclo desliga a renovação: as parcelas restantes continuam sendo cobradas até o fim do ciclo, e o acesso segue até lá. Até essa data, a renovação pode ser religada na mesma página. Cancelar durante o teste grátis, ou depois de paga a última parcela do ciclo, não gera novas cobranças.",
   },
   {
     title: "3. O que acontece com seus dados sem assinatura",
@@ -19,7 +19,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "4. Membros extras e troca de plano",
-    body: "O valor de membros extras é ajustado quando entram ou saem pessoas e vale para as cobranças ainda não pagas e as seguintes. Reduzir a equipe não gera devolução de valores já pagos. Editar a tabela de preços não muda o valor de quem já assina: seu preço só muda se você trocar de plano.",
+    body: "O valor de membros extras é ajustado quando entram ou saem pessoas e vale para as cobranças ainda não pagas e as seguintes. Reduzir a equipe não gera devolução de valores já pagos. Editar a tabela de preços não muda o valor de quem já assina: seu preço só muda se você trocar de plano. A troca vale no fim do período já pago (no plano em ciclo, no fim do ciclo) e continua no mesmo cartão.",
   },
   {
     title: "5. Reembolsos após 7 dias",
@@ -32,5 +32,5 @@ const sections: LegalSection[] = [
 ];
 
 export default function RefundPage() {
-  return <LegalPage title="Política de Reembolso" updatedAt="05/11/2026" sections={sections} />;
+  return <LegalPage title="Política de Reembolso" updatedAt="03/12/2026" sections={sections} />;
 }

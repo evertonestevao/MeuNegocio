@@ -71,6 +71,14 @@ describe("planAccountDeletion", () => {
     expect(plan.blockers[0]).toContain("Transfira");
   });
 
+  it("bloqueia owner com parcelas do plano em ciclo ainda a cobrar (renovação desligada)", () => {
+    const plan = planAccountDeletion([
+      membership({ role: "owner", activeMembers: 1, subscriptionStatus: null, commitmentEndsAt: "2027-03-10T00:00:00.000Z" }),
+    ]);
+    expect(plan.blockers[0]).toContain("tem parcelas até");
+    expect(plan.companiesToClose).toHaveLength(0);
+  });
+
   it("bloqueia owner único com assinatura ativa", () => {
     const plan = planAccountDeletion([
       membership({ role: "owner", activeMembers: 1, subscriptionStatus: "active" }),

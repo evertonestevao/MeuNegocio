@@ -138,11 +138,14 @@ export function createStripeGateway(config: StripeGatewayConfig): PaymentGateway
       // !seatItem && quantity === 0: nada a fazer.
     },
 
-    async renewSubscription(): Promise<never> {
-      // O Stripe renova a assinatura nativamente; não usamos termo em 12x aqui.
-      // O fluxo só chama renewSubscription quando o evento pede (termRenewal), o que
-      // só o Asaas gera. Se chegar aqui, é bug de configuração.
-      throw new AppError("internal_error", "Renovação de termo não se aplica ao Stripe");
+    async changeSubscriptionValue(): Promise<never> {
+      // Troca de plano e fidelidade do ciclo foram feitas para o Asaas. No Stripe, a troca usaria os
+      // preços do catálogo (subscription items), ainda não implementada.
+      throw new AppError("conflict", "Troca de plano ainda não disponível neste meio de pagamento.");
+    },
+
+    async setSubscriptionEndDate(): Promise<never> {
+      throw new AppError("conflict", "Plano em ciclo ainda não disponível neste meio de pagamento.");
     },
   };
 }

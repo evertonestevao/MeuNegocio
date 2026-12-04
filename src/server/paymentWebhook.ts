@@ -31,13 +31,13 @@ export async function handlePaymentWebhook(request: Request): Promise<Response> 
     // Depois do pagamento aplicado: falha de comissão vira pendência, não erro.
     await getCommissionService().processEvent(event);
 
-    // Renovação do termo anual: a última parcela foi paga. O serviço cria o próximo termo no gateway
-    // com o cartão guardado e aponta a assinatura para ele. Falha aqui não derruba o webhook: o acesso
-    // do termo atual segue até o fim; a renovação pode ser refeita.
+    // Plano em ciclo com troca agendada: paga a última parcela, a cobrança seguinte (já gerada) passa para
+    // o valor do plano novo. Falha aqui não derruba o webhook (o pagamento já foi aplicado): é registrada
+    // para correção manual no gateway.
     try {
-      await billing.renewTerm(event, gateway);
-    } catch (renewErr) {
-      await reportError(renewErr, { source: "route:/api/webhooks:renewal" });
+      await billing.afterPayment(event, gateway);
+    } catch (afterErr) {
+      await reportError(afterErr, { source: "route:/api/webhooks:after-payment" });
     }
 
     // Evento de sistema na trilha (user_id null): só quando conseguimos
