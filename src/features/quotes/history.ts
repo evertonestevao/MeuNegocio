@@ -32,12 +32,17 @@ export function quoteHistoryLine(entry: QuoteHistoryEntry, timezone: string): Qu
   const byClient = entry.action === "quote.approved_by_client" || entry.action === "quote.refused_by_client";
   const by = byClient ? "Pelo cliente, no link" : entry.metadata.automatic ? "Pelo sistema, ao vencer a validade" : entry.user_name ? `Por ${entry.user_name}` : null;
   const requester = entry.metadata.requested_by?.trim();
-  const note = entry.metadata.note?.trim();
+  const workNumber = typeof entry.metadata.work_number === "string" ? entry.metadata.work_number : null;
+  const text = entry.metadata.note?.trim();
+  // Número da obra dado na aprovação ou trocado depois.
+  const note = [text ? `${NOTE_LABEL[entry.action] ?? "Observação"}: ${text}` : null, workNumber ? `Número: ${workNumber}` : null]
+    .filter(Boolean)
+    .join(" · ");
   return {
     title: auditActionLabel(entry.action),
     at,
     by,
     requestedBy: requester ? `${REQUESTER_LABEL[entry.action] ?? "Quem pediu"}: ${requester}` : null,
-    note: note ? `${NOTE_LABEL[entry.action] ?? "Observação"}: ${note}` : null,
+    note: note || null,
   };
 }

@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { QUOTE_STATUS_VARIANT, QUOTE_STATUSES, QUOTE_STATUS_LABEL, formatQuoteNumber, quoteViewTag } from "@/features/quotes/status";
 import { formatDate, formatTimestamp } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
-import { getQuoteService } from "@/server/quotes";
+import { getCompanyProfileService, getQuoteService } from "@/server/quotes";
+import { formatWorkNumber, workWord } from "@/lib/workNumber";
 import { getActiveTenant } from "@/server/tenant";
 import { permissionService } from "@/services/permissionService";
 import type { QuoteStatus } from "@/types/database";
@@ -31,7 +32,11 @@ export default async function QuotesPage({
 
   const status = QUOTE_STATUSES.includes(rawStatus as QuoteStatus) ? (rawStatus as QuoteStatus) : null;
   const service = await getQuoteService();
-  const quotes = await service.list({ companyId: active.id, role: active.role }, { page: Number(page) || 1, status, search });
+  const [quotes, profile] = await Promise.all([
+    service.list({ companyId: active.id, role: active.role }, { page: Number(page) || 1, status, search }),
+    (await getCompanyProfileService()).get(active.id),
+  ]);
+  const word = workWord(profile.work_label);
   // Trocar de situação mantém a busca.
   const withSearch = (path: string) => (search ? `${path}${path.includes("?") ? "&" : "?"}q=${encodeURIComponent(search)}` : path);
   const totalCount = Object.values(quotes.counts).reduce((sum, count) => sum + (count ?? 0), 0);
@@ -54,7 +59,7 @@ export default async function QuotesPage({
 
       <form action="/dashboard/quotes" className="flex max-w-md gap-2" role="search">
         {status ? <input type="hidden" name="status" value={status} /> : null}
-        <Input name="q" defaultValue={search} placeholder="Cliente, número ou título" aria-label="Buscar orçamentos" />
+        <Input name="q" defaultValue={search} placeholder={word ? `Cliente, número, nº da ${word.toLowerCase()} ou título` : "Cliente, número ou título"} aria-label="Buscar orçamentos" />
         <Button type="submit" variant="outline">
           <Search className="size-4" /> Buscar
         </Button>
@@ -91,6 +96,11 @@ export default async function QuotesPage({
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
                       <span className="font-medium break-words">
                         #{formatQuoteNumber(quote.number)} · {quote.title ?? "Sem título"}
+                        {quote.work_number && word ? (
+                          <Badge variant="info" className="ml-2 align-middle">
+                            {formatWorkNumber(profile.work_label, quote.work_number)}
+                          </Badge>
+                        ) : null}
                       </span>
                       <span className="text-muted-foreground">{quote.client_name ?? "Sem cliente"}</span>
                       <span className="text-xs text-muted-foreground">

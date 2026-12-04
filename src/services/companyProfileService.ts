@@ -1,3 +1,4 @@
+import { WORK_LABELS } from "@/lib/workNumber";
 import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import { formatDocument, formatPhone, isValidCnpj, isValidPhone } from "@/lib/masks";
@@ -38,6 +39,7 @@ export const companyProfileSchema = z.object({
     z.coerce.number({ error: "Informe a meta de margem." }).int("Use um número inteiro.").min(0, "Use de 0 a 100.").max(100, "Use de 0 a 100.").default(20),
   ),
   timezone: z.enum(COMPANY_TIMEZONES, { error: "Escolha o fuso." }),
+  workLabel: z.enum(WORK_LABELS).default("none"),
 });
 
 export type CompanyProfileInput = z.output<typeof companyProfileSchema>;
@@ -58,6 +60,7 @@ export const DEFAULT_COMPANY_PROFILE = {
   quote_default_notes: null,
   timezone: "America/Sao_Paulo",
   target_margin_percent: 20,
+  work_label: "none",
 } as const;
 
 /** Subconjunto de contato com os mesmos padrões, para o técnico na ordem de serviço. */

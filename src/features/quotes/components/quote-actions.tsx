@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { CalendarDays, Copy, Download, Link2, MessageCircle, Printer } from "lucide-react";
+import { CalendarDays, Copy, Download, Hash, Link2, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { DialogForm } from "@/components/dialog-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,6 +15,7 @@ import { formatCents } from "@/lib/money";
 import {
   deleteQuoteAction,
   duplicateQuoteAction,
+  setWorkNumberAction,
   transitionQuoteAction,
   undoCloseQuoteAction,
 } from "@/server/actions/quotes";
@@ -135,7 +136,20 @@ const DECISION = {
 } as const;
 
 /** Mudança que o escritório registra em nome do cliente: guarda quem pediu e entra no histórico. */
-function DecisionButton({ quoteId, decision, label, variant }: { quoteId: string; decision: keyof typeof DECISION; label: string; variant?: "destructive" }) {
+function DecisionButton({
+  quoteId,
+  decision,
+  label,
+  variant,
+  work,
+}: {
+  quoteId: string;
+  decision: keyof typeof DECISION;
+  label: string;
+  variant?: "destructive";
+  /** Empresa que numera as obras: na aprovação, o número já vem sugerido e pode ser trocado. */
+  work?: { word: string; suggestion: number };
+}) {
   const copy = DECISION[decision];
   return (
     <DialogForm
@@ -168,6 +182,13 @@ function DecisionButton({ quoteId, decision, label, variant }: { quoteId: string
           className="border-input w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
         />
       </div>
+      {decision === "approve" && work ? (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="approve-work-number">Nº da {work.word.toLowerCase()}</Label>
+          <Input id="approve-work-number" name="workNumber" inputMode="numeric" defaultValue={work.suggestion} className="max-w-32" />
+          <p className="text-xs text-muted-foreground">O próximo da sequência. Troque se quiser outro número.</p>
+        </div>
+      ) : null}
     </DialogForm>
   );
 }
@@ -182,6 +203,7 @@ export function QuoteActions({
   canDelete,
   today,
   cardFees,
+  work,
 }: {
   quote: Quote;
   document: QuoteDocument;
@@ -193,6 +215,8 @@ export function QuoteActions({
   canDelete: boolean;
   today: string;
   cardFees?: CardFees;
+  /** Empresa que numera as obras: a palavra e o próximo número, para a aprovação. */
+  work?: { word: string; suggestion: number };
 }) {
   const [copied, setCopied] = useState<string | null>(null);
   const shareUrl = quote.status === "draft" || quote.status === "sent" ? publicUrl : null;
@@ -251,7 +275,7 @@ export function QuoteActions({
             ) : (
               <p className="text-xs text-muted-foreground">O link de aprovação não está incluído no seu plano.</p>
             )}
-            <DecisionButton quoteId={quote.id} decision="approve" label="Cliente aprovou" />
+            <DecisionButton quoteId={quote.id} decision="approve" label="Cliente aprovou" work={work} />
             <DecisionButton quoteId={quote.id} decision="refuse" label="Cliente recusou" />
             <ConfirmButton quoteId={quote.id} action={transitionQuoteAction} fields={{ action: "expire" }} title="Marcar como expirado" description="Marcar como expirado? Depois você pode reabrir com nova validade." label="Marcar como expirado" />
           </>
@@ -338,5 +362,28 @@ export function QuoteActions({
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** Trocar o número da obra (aprovado ou fechado): para lançar a obra com o número da planilha, por exemplo. */
+export function WorkNumberButton({ quoteId, word, current }: { quoteId: string; word: string; current: number | null }) {
+  return (
+    <DialogForm
+      title={`Nº da ${word.toLowerCase()}`}
+      description="Cada número é de um serviço só. Os próximos seguem a partir do maior número usado."
+      action={setWorkNumberAction}
+      submitLabel="Salvar número"
+      trigger={(open) => (
+        <Button variant="outline" size="sm" onClick={open}>
+          <Hash className="size-4" /> {current ? "Alterar nº" : `Informar nº da ${word.toLowerCase()}`}
+        </Button>
+      )}
+    >
+      <input type="hidden" name="quoteId" value={quoteId} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="work-number">Número</Label>
+        <Input id="work-number" name="workNumber" inputMode="numeric" defaultValue={current ?? ""} required className="max-w-32" autoFocus />
+      </div>
+    </DialogForm>
   );
 }

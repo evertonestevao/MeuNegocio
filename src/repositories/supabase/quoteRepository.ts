@@ -43,8 +43,12 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
         const pattern = (value: string) => JSON.stringify(`%${value.replace(/[%_\\]/g, "\\$&")}%`);
         const { text } = searchTerms(search);
         const conditions = [`search_text.ilike.${pattern(text)}`];
-        const number = /^#?\s*0*(\d{1,9})$/.exec(search.trim());
-        if (number) conditions.push(`number.eq.${Number(number[1])}`);
+        // Número do orçamento ou da obra; com a palavra na frente ("obra 129"), só o da obra.
+        const number = /^(obra|os|servi[cç]o|contrato)?\s*#?\s*0*(\d{1,9})$/i.exec(search.trim());
+        if (number) {
+          if (!number[1]) conditions.push(`number.eq.${Number(number[2])}`);
+          conditions.push(`work_number.eq.${Number(number[2])}`);
+        }
         const { data: clients, error: clientsError } = await client
           .from("clients")
           .select("id")
@@ -98,6 +102,36 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
         .gte("created_at", since);
       if (error) fail(error);
       return (data ?? []) as { client_id: string; created_at: string }[];
+    },
+
+    async maxWorkNumber(companyId) {
+      const { data, error } = await client
+        .from("quotes")
+        .select("work_number")
+        .eq("company_id", companyId)
+        .not("work_number", "is", null)
+        .order("work_number", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ work_number: number }>();
+      if (error) fail(error);
+      return data?.work_number ?? 0;
+    },
+
+    async workNumberInUse(companyId, number, exceptQuoteId) {
+      const { count, error } = await client
+        .from("quotes")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .eq("work_number", number)
+        .neq("id", exceptQuoteId)
+        .is("deleted_at", null);
+      if (error) fail(error);
+      return (count ?? 0) > 0;
+    },
+
+    async setWorkNumber(companyId, quoteId, number) {
+      const { error } = await client.rpc("set_quote_work_number", { p_company_id: companyId, p_quote_id: quoteId, p_number: number });
+      if (error) fail(error);
     },
 
     async countCreatedSince(companyId, sinceIso) {

@@ -6,6 +6,8 @@ import { DialogForm } from "@/components/dialog-form";
 import { InfoHint } from "@/components/info-hint";
 import { Button } from "@/components/ui/button";
 import { AutoPayChoice } from "@/features/expenses/components/auto-pay-choice";
+import { formatServiceLabel } from "@/features/quotes/status";
+import type { WorkLabel } from "@/lib/workNumber";
 import { MaskedInput } from "@/components/masked-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +38,8 @@ export interface ExpenseQuoteOption {
   number: number;
   title: string | null;
   client_name: string | null;
+  /** "Obra 129", quando a empresa numera as obras; no lugar do número do orçamento. */
+  work?: string | null;
 }
 
 export interface ExpenseFormOptions {
@@ -47,6 +51,8 @@ export interface ExpenseFormOptions {
   cards?: PaymentCard[];
   /** Hoje no fuso da empresa: o pagamento não pode ser depois dele. */
   today: string;
+  /** Palavra do número da obra da empresa, para mostrar "Obra 129" no gasto ligado a um serviço. */
+  workLabel?: WorkLabel;
 }
 
 function Field({ id, label, hint, info, children }: { id: string; label: string; hint?: string; info?: string; children: React.ReactNode }) {
@@ -321,7 +327,7 @@ function ExpenseFields({ expense, options, defaultDate, defaultQuoteId }: { expe
           // Lançado de dentro do serviço: já vai para ele, sem um seletor a mais na tela.
           <p className="rounded-lg bg-muted px-3 py-2 text-sm">
             <input type="hidden" name="quoteId" value={lockedQuote.id} />
-            Serviço: <strong>#{String(lockedQuote.number).padStart(4, "0")} · {lockedQuote.title ?? "Sem título"}</strong>
+            Serviço: <strong>{formatServiceLabel(lockedQuote.number, lockedQuote.title ?? "Sem título", null, lockedQuote.work)}</strong>
           </p>
         ) : (
           <Field id={`${prefix}-quote`} label="Serviço (orçamento)" hint="Opcional. Entra no custo e no resultado desse serviço.">
@@ -329,7 +335,7 @@ function ExpenseFields({ expense, options, defaultDate, defaultQuoteId }: { expe
               <option value="">Nenhum, gasto geral</option>
               {options.quotes.map((quote) => (
                 <option key={quote.id} value={quote.id}>
-                  #{String(quote.number).padStart(4, "0")} · {quote.title ?? "Sem título"}
+                  {formatServiceLabel(quote.number, quote.title ?? "Sem título", null, quote.work)}
                   {quote.client_name ? ` · ${quote.client_name}` : ""}
                 </option>
               ))}

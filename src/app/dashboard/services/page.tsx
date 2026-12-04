@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wrench } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { formatWorkNumber } from "@/lib/workNumber";
 import { ServiceListItemCard } from "@/features/service-costs/components/service-list-item";
 import { todayInTimezone } from "@/lib/dates";
 import { cardFeesOf } from "@/lib/installments";
@@ -43,7 +44,8 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           ([categories, employees, quotes, suppliers, cards]) => ({
             categories,
             employees: employees.map(({ id, name, active: isActive }) => ({ id, name, active: isActive })),
-            quotes,
+            quotes: quotes.map((quote) => ({ ...quote, work: formatWorkNumber(profile.work_label, quote.work_number) })),
+            workLabel: profile.work_label,
             suppliers: suppliers.map(({ id, name }) => ({ id, name })),
             cards,
             today,
@@ -99,6 +101,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
               canClose={permissionService.canCloseQuotes(active.role)}
               expenseOptions={expenseOptions}
               cardFees={cardFeesOf(profile)}
+              work={formatWorkNumber(profile.work_label, item.quote.work_number)}
             />
           ))}
         </div>

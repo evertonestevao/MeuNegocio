@@ -1,3 +1,4 @@
+import type { WorkLabel } from "@/lib/workNumber";
 /**
  * Types das linhas do banco (espelham supabase/migrations).
  * Fonte única — não redeclarar essas interfaces em outros arquivos.
@@ -186,6 +187,8 @@ export interface CompanyProfile {
   timezone: string;
   /** Margem que a empresa considera boa, em %. Abaixo dela o resultado aparece em alerta. */
   target_margin_percent?: number;
+  /** Palavra do número da obra (Obra, Serviço, OS, Contrato) ou "none": a empresa não usa. */
+  work_label?: WorkLabel;
   /** Regime para o imposto estimado do serviço; null é não informado. */
   tax_regime?: TaxRegime | null;
   /** Alíquota padrão em centésimos de ponto percentual (8,43% = 843). */
@@ -239,6 +242,8 @@ export interface Quote {
   id: string;
   company_id: string;
   number: number;
+  /** Número da obra: só depois de aprovado, em sequência própria da empresa. */
+  work_number?: number | null;
   client_id: string | null;
   location_id: string | null;
   title: string | null;

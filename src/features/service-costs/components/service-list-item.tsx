@@ -35,6 +35,7 @@ export function ServiceListItemCard({
   canClose,
   expenseOptions,
   cardFees,
+  work,
 }: {
   item: ServiceListItem;
   stage: "open" | "done";
@@ -42,6 +43,8 @@ export function ServiceListItemCard({
   canClose: boolean;
   expenseOptions: ExpenseFormOptions | null;
   cardFees?: CardFees;
+  /** "Obra 129" (empresa que numera as obras): no lugar do número do orçamento. */
+  work?: string | null;
 }) {
   const { quote, cost } = item;
   const next = nextVisitLabel(item, today);
@@ -53,7 +56,7 @@ export function ServiceListItemCard({
         <Link href={`/dashboard/quotes/${quote.id}`} className="group flex items-start justify-between gap-3">
           <span className="flex min-w-0 flex-col">
             <span className="font-heading font-bold break-words group-hover:underline">
-              #{formatQuoteNumber(quote.number)} · {quote.title ?? "Sem título"}
+              {work ?? `#${formatQuoteNumber(quote.number)}`} · {quote.title ?? "Sem título"}
             </span>
             <span className="text-sm text-muted-foreground">{quote.client_name ?? "Sem cliente"}</span>
           </span>

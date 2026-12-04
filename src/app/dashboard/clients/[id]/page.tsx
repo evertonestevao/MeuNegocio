@@ -50,7 +50,8 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const canDelete = permissionService.canDeleteRecords(active.role);
   // Quanto o cliente ainda deve: só para quem vê o financeiro.
   const seesMoney = permissionService.canManageFinance(active.role);
-  const today = todayInTimezone((await (await getCompanyProfileService()).get(active.id)).timezone);
+  const companyProfile = await (await getCompanyProfileService()).get(active.id);
+  const today = todayInTimezone(companyProfile.timezone);
   const owed = seesMoney ? await (await getReceivableService()).listOpenByClient({ companyId: active.id, role: active.role }, client.id) : [];
   const owedTotals = summarizeOpen(owed, today);
   const isDemo = (await getDemoProfile()) !== null;
@@ -167,7 +168,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             </p>
           </CardHeader>
           <CardContent>
-            <ReceivableList items={owed} today={today} empty="" companyName={active.name} reminderPhone={isDemo ? brand.salesWhatsapp : undefined} />
+            <ReceivableList workLabel={companyProfile.work_label} items={owed} today={today} empty="" companyName={active.name} reminderPhone={isDemo ? brand.salesWhatsapp : undefined} />
           </CardContent>
         </Card>
       ) : null}

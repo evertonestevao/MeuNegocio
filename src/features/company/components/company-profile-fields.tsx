@@ -1,5 +1,6 @@
 import { MaskedInput } from "@/components/masked-input";
 import { Input } from "@/components/ui/input";
+import { WORK_LABEL_OPTIONS, WORK_LABELS } from "@/lib/workNumber";
 import { Label } from "@/components/ui/label";
 import { COMPANY_TIMEZONES } from "@/services/companyProfileService";
 import type { CompanyProfile } from "@/types/database";
@@ -80,6 +81,25 @@ export function CompanyProfileFields({ profile }: { profile: Omit<CompanyProfile
         className="max-w-32"
       />
       <p className="text-xs text-muted-foreground">Abaixo dela, o resultado do serviço aparece em alerta. Só você e o administrador veem.</p>
+    </div>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor="profile-work-label">Numeração dos serviços aprovados</Label>
+      <select
+        id="profile-work-label"
+        name="workLabel"
+        defaultValue={profile.work_label ?? "none"}
+        className="border-input h-11 w-full max-w-60 rounded-lg border bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9 dark:bg-input/30"
+      >
+        {WORK_LABELS.map((label) => (
+          <option key={label} value={label}>
+            {WORK_LABEL_OPTIONS[label]}
+          </option>
+        ))}
+      </select>
+      <p className="text-xs text-muted-foreground">
+        Um número só para o que foi aprovado, em sequência própria (ex.: Obra 129), além do número do orçamento. Aparece em
+        Serviços, Gastos e no financeiro; o cliente continua vendo o número do orçamento.
+      </p>
     </div>
     </>
   );

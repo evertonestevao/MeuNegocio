@@ -78,6 +78,40 @@ export async function saveQuoteAction(
   redirect(`/dashboard/quotes/${createdId}`);
 }
 
+/** Número da obra do formulário: vazio é "deixa o sistema escolher"; fora de 1 a 999999 é recusado. */
+function workNumberFrom(formData: FormData): number | null {
+  const raw = String(formData.get("workNumber") ?? "").trim();
+  if (!raw) return null;
+  const parsed = z.coerce.number().int().min(1).max(999999).safeParse(raw);
+  if (!parsed.success) throw new AppError("validation_error", "Informe um número de 1 a 999999.");
+  return parsed.data;
+}
+
+/** Trocar o número da obra de um orçamento aprovado ou fechado. */
+export async function setWorkNumberAction(
+  _prev: ActionState | undefined,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const quoteId = quoteIdFrom(formData);
+    const workNumber = workNumberFrom(formData);
+    if (workNumber === null) throw new AppError("validation_error", "Informe o número.");
+    await (await getQuoteService()).setWorkNumber(actor, quoteId, workNumber);
+    await recordAudit({
+      companyId: actor.companyId,
+      action: "quote.work_number_changed",
+      entityType: "quote",
+      entityId: quoteId,
+      metadata: { work_number: String(workNumber) },
+    });
+    refresh(quoteId);
+    return { success: "Número alterado" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
 const TRANSITIONS: Record<QuoteTransition, string> = {
   send: "Orçamento marcado como enviado",
   approve: "Orçamento marcado como aprovado",
@@ -101,11 +135,17 @@ export async function transitionQuoteAction(
       note: formData.get("note") ?? "",
     });
     const service = await getQuoteService();
+    // Na aprovação, o escritório pode informar o número da obra (já vem sugerido o próximo). Repetido é
+    // recusado antes de aprovar; sem informar, o banco dá o próximo sozinho.
+    const workNumber = action === "approve" ? workNumberFrom(formData) : null;
+    if (workNumber !== null) await service.checkWorkNumberFree(actor, quoteId, workNumber);
     await service.transition(actor, quoteId, action, validUntil);
+    if (workNumber !== null) await service.setWorkNumber(actor, quoteId, workNumber);
     // Quem pediu e a observação ficam no histórico do orçamento.
     const metadata: Record<string, string> = {};
     if (requestedBy) metadata.requested_by = requestedBy;
     if (note) metadata.note = note;
+    if (workNumber !== null) metadata.work_number = String(workNumber);
     await recordAudit({ companyId: actor.companyId, action: `quote.${action}`, entityType: "quote", entityId: quoteId, metadata });
     refresh(quoteId);
     return { success: TRANSITIONS[action] };

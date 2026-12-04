@@ -27,7 +27,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
   const reminderPhone = (await getDemoProfile()) !== null ? brand.salesWhatsapp : undefined;
 
   const actor = { companyId: active.id, role: active.role };
-  const { timezone } = await (await getCompanyProfileService()).get(active.id);
+  const { timezone, work_label: workLabel } = await (await getCompanyProfileService()).get(active.id);
   const today = todayInTimezone(timezone);
   const received = tab === "recebidos";
   const month = isValidDate(`${m}-01`) ? `${m}-01` : `${today.slice(0, 7)}-01`;
@@ -99,9 +99,9 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
       <Card>
         <CardContent>
           {received ? (
-            <ReceivableList items={receivedItems} today={today} empty="Nada recebido neste mês." />
+            <ReceivableList workLabel={workLabel} items={receivedItems} today={today} empty="Nada recebido neste mês." />
           ) : (
-            <ReceivableList items={open} today={today} companyName={active.name} reminderPhone={reminderPhone} empty="Nenhuma parcela a receber. Tudo em dia." />
+            <ReceivableList workLabel={workLabel} items={open} today={today} companyName={active.name} reminderPhone={reminderPhone} empty="Nenhuma parcela a receber. Tudo em dia." />
           )}
         </CardContent>
       </Card>

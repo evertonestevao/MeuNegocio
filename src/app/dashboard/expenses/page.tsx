@@ -29,6 +29,7 @@ import { PayableList } from "@/features/expenses/components/payable-list";
 import { addMonths, formatLongDay, formatMonth, isValidDate, monthGrid } from "@/lib/calendar";
 import { addDays, formatDate, todayInTimezone } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
+import { formatWorkNumber } from "@/lib/workNumber";
 import { paymentSummary, summarizePayables } from "@/lib/payables";
 import { cn } from "@/lib/utils";
 import { generateMonthExpensesAction } from "@/server/actions/expenses";
@@ -84,7 +85,7 @@ function ExpenseList({ items, options }: { items: Expense[]; options: ExpenseFor
             </span>
             {expense.quote_number ? (
               <span className="text-xs break-words text-muted-foreground">
-                Serviço {formatServiceLabel(expense.quote_number, expense.quote_title, expense.quote_client)}
+                Serviço {formatServiceLabel(expense.quote_number, expense.quote_title, expense.quote_client, formatWorkNumber(options.workLabel, expense.quote_work_number))}
               </span>
             ) : null}
           </div>
@@ -144,7 +145,8 @@ export default async function ExpensesPage({
   const options = {
     categories,
     employees: employees.map(({ id, name, active: isActive }) => ({ id, name, active: isActive })),
-    quotes: quoteOptions,
+    quotes: quoteOptions.map((quote) => ({ ...quote, work: formatWorkNumber(profile.work_label, quote.work_number) })),
+    workLabel: profile.work_label,
     suppliers: suppliers.map(({ id, name }) => ({ id, name })),
     cards,
     today,

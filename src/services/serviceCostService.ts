@@ -30,6 +30,8 @@ export interface LaborRate {
 export interface ServiceQuoteOption {
   id: string;
   number: number;
+  /** Número da obra (empresa que numera as obras). */
+  work_number?: number | null;
   title: string | null;
   client_name: string | null;
 }
@@ -39,6 +41,7 @@ export type ServiceStage = "open" | "done";
 export interface ServiceQuoteRow {
   id: string;
   number: number;
+  work_number?: number | null;
   title: string | null;
   client_name: string | null;
   total_cents: number;

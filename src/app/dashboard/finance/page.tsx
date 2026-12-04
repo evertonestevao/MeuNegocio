@@ -289,6 +289,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                   ) : null}
                 </p>
                 <ReceivableList
+                  workLabel={profile.work_label}
                   items={overview.receivables.upcoming}
                   today={today}
                   companyName={active.name}

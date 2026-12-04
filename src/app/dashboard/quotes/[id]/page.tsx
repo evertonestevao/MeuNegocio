@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { brand } from "@/config/brand";
 import { getDemoProfile } from "@/server/demo/mode";
-import { QuoteActions } from "@/features/quotes/components/quote-actions";
+import { QuoteActions, WorkNumberButton } from "@/features/quotes/components/quote-actions";
+import { formatWorkNumber, workWord } from "@/lib/workNumber";
 import { QuoteEditor } from "@/features/quotes/components/quote-editor";
 import { QUOTE_STATUS_VARIANT, QUOTE_STATUS_LABEL, formatQuoteNumber, quoteViewText } from "@/features/quotes/status";
 import { QuoteHistory } from "@/features/quotes/components/quote-history";
@@ -91,7 +92,8 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           options: {
             categories,
             employees: employees.map(({ id: employeeId, name, active: isActive }) => ({ id: employeeId, name, active: isActive })),
-            quotes: quoteOptions,
+            quotes: quoteOptions.map((option) => ({ ...option, work: formatWorkNumber(profile.work_label, option.work_number) })),
+            workLabel: profile.work_label,
             suppliers: suppliers.map(({ id: supplierId, name }) => ({ id: supplierId, name })),
             cards,
             today,
@@ -108,6 +110,10 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     quote.canceled_at ? `cancelado em ${formatTimestamp(quote.canceled_at, profile.timezone)}` : null,
   ].filter(Boolean);
   const viewText = quoteViewText(quote.status, view, profile.timezone);
+  // Número da obra: só para a empresa que usa (Configurações › Dados da empresa).
+  const word = workWord(profile.work_label);
+  const workLabelText = formatWorkNumber(profile.work_label, quote.work_number);
+  const workSuggestion = word && quote.status === "sent" ? await service.nextWorkNumber(actor) : null;
   // Quem aprovou: o nome dado no link, ou quem autorizou quando o escritório registrou.
   const officeApproval = history.findLast((entry) => entry.action === "quote.approve");
   const journey = buildServiceJourney({
@@ -129,6 +135,10 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Orçamento Nº {formatQuoteNumber(quote.number)}</h1>
           <Badge variant={QUOTE_STATUS_VARIANT[quote.status]}>{QUOTE_STATUS_LABEL[quote.status]}</Badge>
+          {workLabelText ? <Badge variant="info">{workLabelText}</Badge> : null}
+          {word && (quote.status === "approved" || quote.status === "closed") ? (
+            <WorkNumberButton quoteId={quote.id} word={word} current={quote.work_number ?? null} />
+          ) : null}
         </div>
         <p className="text-sm text-muted-foreground">{dates.join(" · ")}</p>
         {viewText ? (
@@ -255,6 +265,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             canDelete={permissionService.canDeleteRecords(active.role)}
             today={today}
             cardFees={cardFeesOf(profile)}
+            work={word && workSuggestion ? { word, suggestion: workSuggestion } : undefined}
           />
         }
       />

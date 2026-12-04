@@ -1,3 +1,4 @@
+import { formatWorkNumber, type WorkLabel } from "@/lib/workNumber";
 import Link from "next/link";
 import { ArrowLeft, Search, Store } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
@@ -39,6 +40,7 @@ export function SupplierDetail({
   purchases,
   totalCount,
   filters,
+  workLabel,
 }: {
   basePath: string;
   supplier: Supplier;
@@ -46,6 +48,8 @@ export function SupplierDetail({
   purchases: Expense[];
   totalCount: number;
   filters: SupplierPurchaseFilters;
+  /** Palavra do número da obra da empresa ("Obra 129" no lugar do número do orçamento). */
+  workLabel?: WorkLabel;
 }) {
   const hasFilter = Boolean(filters.search) || filters.minCents !== null || filters.maxCents !== null;
   const minInput = filters.minCents !== null ? centsToMoneyInput(filters.minCents) : "";
@@ -171,7 +175,7 @@ export function SupplierDetail({
                         </span>
                         {expense.quote_number ? (
                           <span className="text-xs break-words text-muted-foreground">
-                            Serviço {formatServiceLabel(expense.quote_number, expense.quote_title, expense.quote_client)}
+                            Serviço {formatServiceLabel(expense.quote_number, expense.quote_title, expense.quote_client, formatWorkNumber(workLabel, expense.quote_work_number))}
                           </span>
                         ) : null}
                       </div>

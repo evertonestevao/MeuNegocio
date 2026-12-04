@@ -27,6 +27,9 @@ function makeRepo() {
     countByStatus: vi.fn(async () => ({})),
     countCreatedSince: vi.fn(async () => 0),
     listClientQuoteDates: vi.fn(async () => []),
+    maxWorkNumber: vi.fn(async () => 0),
+    workNumberInUse: vi.fn(async () => false),
+    setWorkNumber: vi.fn(async () => undefined),
     get: vi.fn(async () => null),
     listItems: vi.fn(async () => []),
     listResponses: vi.fn(async () => []),
@@ -161,5 +164,34 @@ describe("validação", () => {
     expect(publicResponseSchema.safeParse({ decision: "approved", name: "Ana", comment: "" }).success).toBe(true);
     expect(publicResponseSchema.safeParse({ decision: "refused", name: "Ana", comment: "" }).success).toBe(false);
     expect(publicResponseSchema.safeParse({ decision: "refused", name: "Ana", comment: "Caro" }).success).toBe(true);
+  });
+});
+
+describe("número da obra", () => {
+  it("sugere o maior já usado + 1", async () => {
+    const repo = makeRepo();
+    repo.maxWorkNumber.mockResolvedValue(128);
+    expect(await makeService(repo).nextWorkNumber(MEMBER)).toBe(129);
+  });
+
+  it("número repetido é recusado antes de gravar", async () => {
+    const repo = makeRepo();
+    repo.workNumberInUse.mockResolvedValue(true);
+    const service = makeService(repo);
+    await expect(service.setWorkNumber(OWNER, "q1", 129)).rejects.toThrow("já é de outro serviço");
+    await expect(service.checkWorkNumberFree(OWNER, "q1", 129)).rejects.toThrow("já é de outro serviço");
+    expect(repo.setWorkNumber).not.toHaveBeenCalled();
+  });
+
+  it("técnico não mexe no número", async () => {
+    const repo = makeRepo();
+    await expect(makeService(repo).setWorkNumber(TECHNICIAN, "q1", 129)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("grava quando está livre", async () => {
+    const repo = makeRepo();
+    await makeService(repo).setWorkNumber(MEMBER, "q1", 129);
+    expect(repo.workNumberInUse).toHaveBeenCalledWith("co-1", 129, "q1");
+    expect(repo.setWorkNumber).toHaveBeenCalledWith("co-1", "q1", 129);
   });
 });

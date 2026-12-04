@@ -82,7 +82,7 @@ function templateColumns(input: ExpenseTemplateInput) {
 }
 
 type Related<T> = T | T[] | null;
-type WithCategory<T> = T & { category: { name: string } | null; quote?: Related<{ number: number; title: string | null; client: Related<{ name: string }> }>; supplier_ref?: Related<{ name: string }>; card?: Related<{ name: string }> };
+type WithCategory<T> = T & { category: { name: string } | null; quote?: Related<{ number: number; work_number?: number | null; title: string | null; client: Related<{ name: string }> }>; supplier_ref?: Related<{ name: string }>; card?: Related<{ name: string }> };
 
 const one = <T,>(value: Related<T> | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
 
@@ -95,6 +95,7 @@ function flatten<T extends object>({ category, quote, supplier_ref, card, instal
       ? {}
       : {
           quote_number: one(quote)?.number ?? null,
+          quote_work_number: one(quote)?.work_number ?? null,
           quote_title: one(quote)?.title ?? null,
           quote_client: one(one(quote)?.client)?.name ?? null,
         }),
@@ -115,7 +116,7 @@ export function createSupabaseExpenseRepository(client: SupabaseClient): Expense
   }
 
   const EXPENSE_SELECT =
-    `id, description, category_id, amount_cents, expense_date, kind, employee_id, template_id, notes, quote_id, supplier_id, payment_method, card_id, card:payment_cards(name), category:expense_categories(name), quote:quotes(number, title, client:clients(name)), supplier_ref:suppliers(name), ${INSTALLMENTS_EMBED}`;
+    `id, description, category_id, amount_cents, expense_date, kind, employee_id, template_id, notes, quote_id, supplier_id, payment_method, card_id, card:payment_cards(name), category:expense_categories(name), quote:quotes(number, work_number, title, client:clients(name)), supplier_ref:suppliers(name), ${INSTALLMENTS_EMBED}`;
 
   return {
     async list(companyId, from, to) {

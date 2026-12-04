@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { getCompanyProfileService } from "@/server/quotes";
 import { SupplierDetail } from "@/features/expenses/components/supplier-detail";
 import { parseSupplierPurchaseFilters } from "@/features/expenses/schemas";
 import { AppError } from "@/lib/errors";
@@ -38,6 +39,7 @@ export default async function SupplierDetailPage({
       purchases={detail.purchases}
       totalCount={detail.totalCount}
       filters={filters}
+      workLabel={(await (await getCompanyProfileService()).get(active.id)).work_label}
     />
   );
 }

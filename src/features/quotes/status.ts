@@ -16,11 +16,14 @@ export function formatQuoteNumber(number: number): string {
   return String(number).padStart(4, "0");
 }
 
-/** Identifica o serviço por extenso: "#0064 · Climatização da recepção - Auto Center Dois Irmãos". */
-export function formatServiceLabel(number: number, title?: string | null, client?: string | null): string {
+/**
+ * Identifica o serviço por extenso: "#0064 · Climatização da recepção - Auto Center Dois Irmãos". Com o
+ * número da obra (empresa que usa), ele vem no lugar: "Obra 129 · NR12 Nova Promo - Cliente".
+ */
+export function formatServiceLabel(number: number, title?: string | null, client?: string | null, work?: string | null): string {
   const name = title?.trim();
   const clientName = client?.trim();
-  return `#${formatQuoteNumber(number)}${name ? ` · ${name}` : ""}${clientName ? ` - ${clientName}` : ""}`;
+  return `${work ?? `#${formatQuoteNumber(number)}`}${name ? ` · ${name}` : ""}${clientName ? ` - ${clientName}` : ""}`;
 }
 
 /** Cor de cada situação: azul em curso, verde deu certo, âmbar pede atenção, vermelho perdeu. */

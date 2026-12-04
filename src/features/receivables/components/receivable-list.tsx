@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PAYMENT_METHOD_LABEL } from "@/features/expenses/schemas";
+import { formatWorkNumber, type WorkLabel } from "@/lib/workNumber";
 import { formatQuoteNumber } from "@/features/quotes/status";
 import { addDays, formatDate } from "@/lib/dates";
 import { anticipationCents, expectedCents, receivableStatus } from "@/lib/installments";
@@ -299,6 +300,7 @@ export function ReceivableList({
   empty,
   companyName,
   reminderPhone,
+  workLabel,
 }: {
   items: Receivable[];
   today: string;
@@ -309,6 +311,8 @@ export function ReceivableList({
   companyName?: string;
   /** Na demonstração, o lembrete vai para o número comercial, nunca para um cliente de verdade. */
   reminderPhone?: string;
+  /** Palavra do número da obra da empresa: "Obra 129" no lugar do número do orçamento. */
+  workLabel?: WorkLabel;
 }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
@@ -329,7 +333,7 @@ export function ReceivableList({
             <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1">
               {showQuote ? (
                 <Link href={`/dashboard/quotes/${item.quote_id}`} className="font-medium break-words hover:underline">
-                  #{formatQuoteNumber(item.quote_number)} · {item.quote_title ?? "Sem título"}
+                  {formatWorkNumber(workLabel, item.quote_work_number) ?? `#${formatQuoteNumber(item.quote_number)}`} · {item.quote_title ?? "Sem título"}
                 </Link>
               ) : null}
               <span className={`text-xs font-medium ${status.tone}`}>{status.text}</span>

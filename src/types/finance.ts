@@ -86,6 +86,8 @@ export interface Expense {
   /** Orçamento aprovado ou fechado a que o gasto pertence. */
   quote_id?: string | null;
   quote_number?: number | null;
+  /** Número da obra do serviço (empresa que numera as obras). */
+  quote_work_number?: number | null;
   /** Título do serviço e nome do cliente, para identificar a obra ao lado do número. */
   quote_title?: string | null;
   quote_client?: string | null;
@@ -192,6 +194,8 @@ export interface Receivable {
   received_on: string | null;
   received_cents: number | null;
   quote_number: number;
+  /** Número da obra do serviço (empresa que numera as obras). */
+  quote_work_number?: number | null;
   quote_title: string | null;
   client_name: string | null;
   client_id?: string | null;

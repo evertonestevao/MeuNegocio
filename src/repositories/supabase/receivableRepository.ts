@@ -4,11 +4,11 @@ import type { ReceivableRepository } from "@/services/receivableService";
 import type { Receivable } from "@/types/finance";
 
 const COLUMNS =
-  "id, quote_id, amount_cents, fee_cents, anticipation_cents, due_date, method, received_on, received_cents, quote:quotes(number, title, client_id, client:clients(name, contacts:client_contacts(name, phone, is_primary, deleted_at)))";
+  "id, quote_id, amount_cents, fee_cents, anticipation_cents, due_date, method, received_on, received_cents, quote:quotes(number, work_number, title, client_id, client:clients(name, contacts:client_contacts(name, phone, is_primary, deleted_at)))";
 
 type Contact = { name: string; phone: string | null; is_primary: boolean; deleted_at: string | null };
-type Row = Omit<Receivable, "quote_number" | "quote_title" | "client_name" | "client_id" | "contact_name" | "contact_phone"> & {
-  quote: { number: number; title: string | null; client_id: string | null; client: { name: string; contacts: Contact[] | null } | null } | null;
+type Row = Omit<Receivable, "quote_number" | "quote_work_number" | "quote_title" | "client_name" | "client_id" | "contact_name" | "contact_phone"> & {
+  quote: { number: number; work_number?: number | null; title: string | null; client_id: string | null; client: { name: string; contacts: Contact[] | null } | null } | null;
 };
 
 function fail(error: { code?: string; message?: string } | null): never {
@@ -25,6 +25,7 @@ function toReceivable({ quote, ...row }: Row): Receivable {
   return {
     ...row,
     quote_number: quote?.number ?? 0,
+    quote_work_number: quote?.work_number ?? null,
     quote_title: quote?.title ?? null,
     client_name: quote?.client?.name ?? null,
     client_id: quote?.client_id ?? null,

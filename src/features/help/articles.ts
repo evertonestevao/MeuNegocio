@@ -179,6 +179,25 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [...MANAGERS],
   },
   {
+    slug: "numero-da-obra",
+    title: "Como numerar as obras aprovadas (Obra 129)",
+    category: "orcamentos",
+    summary: "Uma sequência só para o que foi aprovado, como na planilha, além do número do orçamento.",
+    steps: [
+      "Em Configurações, Dados da empresa, escolha em Numeração dos serviços aprovados a palavra: Obra, Serviço, OS ou Contrato. Salve.",
+      "Ao tocar em Cliente aprovou, o Nº da obra já vem com o próximo da sequência. Troque se quiser e registre a aprovação.",
+      "Para mudar depois, abra o orçamento aprovado e toque em Alterar nº.",
+      "O número aparece em Serviços, nos Gastos ligados ao serviço e nas contas a receber. Busque por ele em Orçamentos.",
+    ],
+    tips: [
+      "Para trazer obras antigas, lance cada uma e use Alterar nº com o número da planilha. As próximas seguem do maior.",
+      "O cliente continua vendo o número do orçamento no PDF e no link.",
+    ],
+    keywords: ["número da obra", "obra", "numeração", "sequência", "centro de custo", "planilha", "OS", "contrato"],
+    screens: [],
+    roles: [...OFFICE],
+  },
+  {
     slug: "orcamento-da-visita",
     title: "Como fazer o orçamento a partir da visita técnica",
     category: "orcamentos",

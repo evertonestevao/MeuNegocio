@@ -36,6 +36,11 @@ export interface QuoteRepository {
   /** O faturamento e as parcelas a receber, na mesma transação. */
   close(companyId: string, quoteId: string, input: CloseQuoteInput): Promise<void>;
   undoClose(companyId: string, quoteId: string): Promise<void>;
+  /** Maior número de obra já usado na empresa (0 sem nenhum). */
+  maxWorkNumber(companyId: string): Promise<number>;
+  /** Outro orçamento da empresa (não excluído) já tem este número de obra? */
+  workNumberInUse(companyId: string, number: number, exceptQuoteId: string): Promise<boolean>;
+  setWorkNumber(companyId: string, quoteId: string, number: number): Promise<void>;
   duplicate(companyId: string, quoteId: string): Promise<string>;
   softDelete(companyId: string, quoteId: string): Promise<void>;
 }
@@ -150,6 +155,31 @@ export function createQuoteService({ repo, getMonthlyLimit, getMonthStart }: Quo
     async close(actor: ActorContext, quoteId: string, input: CloseQuoteInput) {
       requireClose(actor);
       await repo.close(actor.companyId, quoteId, input);
+    },
+
+    /** Sugestão para a próxima aprovação: o maior número de obra já usado + 1. */
+    async nextWorkNumber(actor: ActorContext): Promise<number> {
+      requireManage(actor);
+      return (await repo.maxWorkNumber(actor.companyId)) + 1;
+    },
+
+    /**
+     * Número da obra informado pelo escritório (na aprovação ou depois). Repetido é recusado antes de
+     * gravar, com a mensagem certa; o banco confere de novo (índice único) e só aceita aprovado ou fechado.
+     */
+    async checkWorkNumberFree(actor: ActorContext, quoteId: string, number: number): Promise<void> {
+      requireManage(actor);
+      if (await repo.workNumberInUse(actor.companyId, number, quoteId)) {
+        throw new AppError("conflict", `O número ${number} já é de outro serviço.`);
+      }
+    },
+
+    async setWorkNumber(actor: ActorContext, quoteId: string, number: number): Promise<void> {
+      requireManage(actor);
+      if (await repo.workNumberInUse(actor.companyId, number, quoteId)) {
+        throw new AppError("conflict", `O número ${number} já é de outro serviço.`);
+      }
+      await repo.setWorkNumber(actor.companyId, quoteId, number);
     },
 
     async undoClose(actor: ActorContext, quoteId: string) {
