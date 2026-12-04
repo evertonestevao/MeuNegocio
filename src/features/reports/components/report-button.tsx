@@ -49,8 +49,9 @@ export function ReportButton({ companyName, cards, today }: { companyName: strin
   const form = useReportForm({ companyName, cards, today, onDone: () => setOpen(false) });
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <FileDown className="size-4" /> Relatório
+      {/* No celular, só o ícone (com o nome para leitor de tela), para não ocupar o topo. */}
+      <Button variant="outline" onClick={() => setOpen(true)} aria-label="Relatório" title="Relatório" className="max-sm:size-10 max-sm:px-0">
+        <FileDown className="size-4" /> <span className="max-sm:sr-only">Relatório</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">

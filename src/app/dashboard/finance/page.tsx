@@ -99,24 +99,26 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const largestCategory = overview.categories[0]?.totalCents ?? 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-col gap-4 sm:gap-6">
+      {/* No celular o topo é compacto: título e Relatório (só o ícone) na mesma linha, sem a descrição. */}
+      <div className="flex items-center justify-between gap-3 sm:items-start">
         <div>
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Financeiro</h1>
-          <p className="text-sm text-muted-foreground">Faturado é o que foi vendido (serviços fechados); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
+          <p className="hidden text-sm text-muted-foreground sm:block">Faturado é o que foi vendido (serviços fechados); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
         </div>
         <ReportButton companyName={active.name} cards={cards} today={today} />
       </div>
 
       {/* Abas: Mês a mês (o mês escolhido nas setas) e Próximos meses (a partir de hoje). */}
-      <nav className="flex gap-2" aria-label="Período do financeiro">
+      {/* Celular: um controle só, dividido ao meio. Computador: os dois botões arredondados. */}
+      <nav className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:gap-2 sm:bg-transparent sm:p-0" aria-label="Período do financeiro">
         {(["agora", "futuro"] as const).map((key) => (
           <Link
             key={key}
             scroll={false}
             href={key === "futuro" ? `/dashboard/finance?aba=proximos&m=${month.slice(0, 7)}` : monthHref(month)}
             aria-current={tab === key ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-sm lg:py-1.5 ${tab === key ? "bg-primary font-medium text-primary-foreground" : "border bg-card hover:bg-muted"}`}
+            className={`rounded-lg px-3 py-2 text-center text-sm sm:rounded-full sm:px-4 lg:py-1.5 ${tab === key ? "bg-primary font-medium text-primary-foreground shadow-sm" : "text-muted-foreground sm:border sm:bg-card sm:text-foreground sm:hover:bg-muted"}`}
           >
             {key === "agora" ? "Mês a mês" : "Próximos meses"}
           </Link>
@@ -125,7 +127,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
       {tab === "futuro" ? (
         <>
-          <p className="-mt-2 text-sm text-muted-foreground">A partir de hoje, {formatDate(today)}: o que já está lançado para entrar e sair.</p>
+          <p className="-mt-1 text-xs text-muted-foreground sm:-mt-2 sm:text-sm">A partir de hoje, {formatDate(today)}: o que já está lançado para entrar e sair.</p>
           {overview.projection ? (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <MetricCard icon={HandCoins} tone="success" label="A receber em 6 meses" value={formatCents(overview.projection.inCents)} hint="Parcelas lançadas, sem a taxa do cartão" />
@@ -209,17 +211,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </>
       ) : (
         <>
-          <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, -1))} aria-label="Mês anterior" />} nativeButton={false}>
+          <div className="-my-1 flex items-center justify-center gap-2 sm:my-0 sm:justify-start">
+          <Button variant="outline" size="icon-sm" className="max-sm:border-transparent max-sm:bg-transparent max-sm:shadow-none" render={<Link scroll={false} href={monthHref(addMonths(month, -1))} aria-label="Mês anterior" />} nativeButton={false}>
             <ChevronLeft className="size-4" />
           </Button>
           <span className="min-w-36 text-center text-sm font-medium">{formatMonth(month)}</span>
           {month < currentMonth ? (
-            <Button variant="outline" size="icon-sm" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
+            <Button variant="outline" size="icon-sm" className="max-sm:border-transparent max-sm:bg-transparent max-sm:shadow-none" render={<Link scroll={false} href={monthHref(addMonths(month, 1))} aria-label="Próximo mês" />} nativeButton={false}>
               <ChevronRight className="size-4" />
             </Button>
           ) : (
-            <Button variant="outline" size="icon-sm" disabled aria-label="Próximo mês (o que vem depois está na aba Próximos meses)" title="O que vem depois está na aba Próximos meses">
+            <Button variant="outline" size="icon-sm" className="max-sm:border-transparent max-sm:bg-transparent max-sm:shadow-none" disabled aria-label="Próximo mês (o que vem depois está na aba Próximos meses)" title="O que vem depois está na aba Próximos meses">
               <ChevronRight className="size-4" />
             </Button>
           )}
