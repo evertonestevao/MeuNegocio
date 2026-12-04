@@ -256,7 +256,7 @@ export async function activateFakePlanAction(
       // No teste nada é cobrado: sem pagamento, sem comissão.
       payment: trial ? undefined : { externalId: `fake_pay_${randomUUID()}`, grossAmountCents: planMonthlyCents(plan) },
     };
-    await billing.applyPaymentEvent(event);
+    await billing.applyPaymentEvent(event, getPaymentGateway());
     await getCommissionService().processEvent(event);
     await recordAudit({
       companyId,

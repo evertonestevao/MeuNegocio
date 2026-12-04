@@ -100,6 +100,8 @@ export default async function BillingPage() {
   // Assinatura paga e renovando: em vez de assinar de novo, só se oferece a troca por plano melhor para o
   // dono (mensalidade maior ou período maior), que vale no fim do período já pago.
   const switchMode = subscription != null && hasActiveSubscription && subscription.status === "active" && Boolean(subscription.external_subscription_id);
+  // Teste com cartão: assinar outro plano cancela a assinatura do teste no gateway e a nova cobra na hora.
+  const cardTrial = subscription != null && hasActiveSubscription && subscription.status === "trialing" && Boolean(subscription.external_subscription_id);
   const subscribedPlan = (subscription && plans.find((plan) => plan.id === subscription.plan_id)) ?? currentPlan;
   const scheduledPlan = subscription?.scheduled_plan_id ? plans.find((plan) => plan.id === subscription.scheduled_plan_id) : undefined;
   // Valor de cada cobrança e parcelas do ciclo do plano assinado (o preço contratado, não o de tabela).
@@ -219,6 +221,16 @@ export default async function BillingPage() {
                   ? `A troca vale no fim do ciclo atual, em ${formatDay(subscription.term_ends_at)}: até lá as parcelas seguem no plano atual, e a nova cobrança começa na data.`
                   : "A troca vale no fim do período já pago: até lá você segue no plano atual, e a nova cobrança começa na data."
                 : "Não há plano com mensalidade ou período maior para trocar."}
+          </p>
+        </div>
+      ) : null}
+
+      {cardTrial && plansToShow.length > 1 ? (
+        <div>
+          <h2 className="font-heading text-lg font-bold">Trocar de plano</h2>
+          <p className="text-sm text-muted-foreground">
+            Assinar outro plano encerra o teste grátis do {subscribedPlan?.name ?? "plano atual"}: o teste é cancelado, sem
+            cobrança, e o plano novo começa a ser cobrado na hora.
           </p>
         </div>
       ) : null}

@@ -164,6 +164,59 @@ describe("applyPaymentEvent: reassinatura", () => {
     expect(active).toHaveLength(1);
     expect(active[0]).toMatchObject({ external_subscription_id: "ext-new", status: "active" });
   });
+
+  const activation = (externalSubscriptionId: string): NormalizedPaymentEvent => ({
+    type: "subscription.activated",
+    gateway: "asaas",
+    externalSubscriptionId,
+    externalCustomerId: "cus-1",
+    companyId: "company-1",
+    planId: "plan-1",
+    currentPeriodStart: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+  });
+
+  it("assinar outro plano durante o teste com cartão cancela a assinatura do teste no gateway", async () => {
+    const trial = makeSubscription({ status: "trialing", external_subscription_id: "ext-trial" });
+    const state = { plans: [makePlan({ term_payments: 1 })], subscriptions: [trial] };
+    const canceled: string[] = [];
+    const service = createBillingService(makeRepo(state));
+
+    await service.applyPaymentEvent(activation("ext-new"), { cancelSubscription: async (id) => void canceled.push(id) });
+
+    expect(canceled).toEqual(["ext-trial"]);
+    expect(trial.deleted_at).not.toBeNull();
+    const current = state.subscriptions.find((s) => !s.deleted_at);
+    expect(current).toMatchObject({ external_subscription_id: "ext-new", ended_external_ids: ["ext-trial"] });
+  });
+
+  it("se o gateway falha ao cancelar o teste, nada é gravado (o webhook tenta de novo)", async () => {
+    const trial = makeSubscription({ status: "trialing", external_subscription_id: "ext-trial" });
+    const state = { plans: [makePlan({ term_payments: 1 })], subscriptions: [trial] };
+    const service = createBillingService(makeRepo(state));
+
+    await expect(
+      service.applyPaymentEvent(activation("ext-new"), {
+        cancelSubscription: async () => {
+          throw new Error("gateway fora do ar");
+        },
+      }),
+    ).rejects.toThrow();
+    expect(trial.deleted_at).toBeNull();
+    expect(state.subscriptions).toHaveLength(1);
+  });
+
+  it("assinatura anterior já cancelada não é cancelada de novo no gateway", async () => {
+    const old = makeSubscription({ status: "canceled", external_subscription_id: "ext-old" });
+    const state = { plans: [makePlan({ term_payments: 1 })], subscriptions: [old] };
+    const canceled: string[] = [];
+    const service = createBillingService(makeRepo(state));
+
+    await service.applyPaymentEvent(activation("ext-new"), { cancelSubscription: async (id) => void canceled.push(id) });
+
+    expect(canceled).toEqual([]);
+  });
 });
 
 describe("canAccessFeature", () => {

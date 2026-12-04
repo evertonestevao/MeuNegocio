@@ -315,6 +315,17 @@ export function createBillingService(repo: BillingRepository) {
       // Reassinatura: a assinatura anterior (ex.: cancelada) ainda ocupa o índice
       // único por empresa. Vai para o histórico para a nova poder entrar.
       const previous = await repo.getActiveSubscription(event.companyId);
+      // Assinou outro plano durante o teste com cartão: a assinatura do teste segue viva no gateway e
+      // cobraria na data prometida, além da nova. Cancela antes de gravar; se o gateway falhar, o
+      // webhook é reenviado e tenta de novo (cancelar duas vezes não dá erro no Asaas).
+      if (
+        previous?.status === "trialing" &&
+        previous.external_subscription_id &&
+        previous.external_subscription_id !== event.externalSubscriptionId
+      ) {
+        if (!gateway) throw new AppError("payment_error", "Troca durante o teste sem gateway para encerrar a assinatura anterior");
+        await gateway.cancelSubscription(previous.external_subscription_id);
+      }
       if (previous) {
         await repo.updateSubscription(previous.id, { deleted_at: new Date().toISOString() });
       }

@@ -325,7 +325,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Próxima cobrança, troca de plano, cancelamento e a fidelidade do plano anual.",
     steps: [
       "Abra Configurações › Assinatura (só o proprietário). No topo aparecem o plano, a data e o valor da próxima cobrança e, no anual, qual parcela é.",
-      "Para mudar de plano, escolha um dos planos da lista e toque em Trocar no fim do período. Até a data da troca, nada muda.",
+      "Para mudar de plano, escolha um dos planos da lista e toque em Trocar no fim do período. Até a data da troca, nada muda. No teste grátis, o botão é Assinar: o teste acaba sem cobrança e o plano novo é cobrado na hora.",
       "No plano anual, a troca vale no fim do ciclo de 12 meses. O cartão é o mesmo: só o valor muda.",
       "Para cancelar, toque em Quero cancelar minha assinatura, escolha o motivo, marque que entendeu e toque em Confirmar cancelamento.",
       "No mensal, as cobranças param e o acesso segue até o fim do período pago.",
