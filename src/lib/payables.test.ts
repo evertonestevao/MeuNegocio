@@ -58,6 +58,9 @@ describe("parcelas de um gasto (contas a pagar)", () => {
 
   it("resumo do pagamento na lista de gastos", () => {
     expect(paymentSummary([item("2026-11-20", "2026-11-20")])).toMatchObject({ label: "Pago", settled: true });
+    // Débito automático de recorrência: antes do dia, não aparece como pago.
+    expect(paymentSummary([item("2026-12-05", "2026-12-05")], "2026-12-04")).toMatchObject({ label: "Débito automático", scheduledOn: "2026-12-05" });
+    expect(paymentSummary([item("2026-12-05", "2026-12-05")], "2026-12-05")).toMatchObject({ label: "Pago", settled: true });
     expect(paymentSummary([item("2026-12-10", null)])).toMatchObject({ label: "A pagar", settled: false, nextDue: "2026-12-10" });
     expect(paymentSummary([item("2026-12-10", "2026-12-10"), item("2027-01-10", null), item("2027-02-10", null)])).toMatchObject({
       label: "1 de 3 parcelas pagas",

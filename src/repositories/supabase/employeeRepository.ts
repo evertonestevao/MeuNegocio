@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EmployeeInput } from "@/features/team/schemas";
 import { AppError } from "@/lib/errors";
 import type { EmployeeRepository, UpcomingVisitRow } from "@/services/employeeService";
-import type { Employee, EmployeePaymentDetails, LinkableTemplate } from "@/types/database";
+import type { Employee, EmployeePaymentDetails, EmployeeTemplate } from "@/types/database";
 
 function fail(error: { code?: string; message?: string } | null): never {
   // Vínculo com usuário de fora da empresa, recusado pelo gatilho.
@@ -33,6 +33,7 @@ export function createSupabaseEmployeeRepository(client: SupabaseClient): Employ
       charges_percent: input.chargesPercent,
       monthly_hours: input.monthlyHours,
       pay_day: input.payDay,
+      auto_pay: input.autoPay,
     };
   }
 
@@ -94,17 +95,16 @@ export function createSupabaseEmployeeRepository(client: SupabaseClient): Employ
         .sort((a, b) => `${a.visit_date}${a.starts_at}`.localeCompare(`${b.visit_date}${b.starts_at}`));
     },
 
-    async listLinkableTemplates(companyId) {
+    async listEmployeeTemplates(companyId) {
       const { data, error } = await client
         .from("expense_templates")
-        .select("id, employee_id, description, amount_cents, day_of_month")
+        .select("id, employee_id, description, amount_cents, day_of_month, team_managed, auto_pay")
         .eq("company_id", companyId)
-        .eq("team_managed", false)
         .not("employee_id", "is", null)
         .is("deleted_at", null)
         .order("description");
       if (error) fail(error);
-      return (data ?? []) as LinkableTemplate[];
+      return (data ?? []) as EmployeeTemplate[];
     },
 
     async save(companyId, employeeId, input) {

@@ -47,7 +47,10 @@ const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 /** Situação do pagamento do gasto, em uma linha: pago, a pagar ou quantas parcelas já foram pagas. */
 function PaymentLine({ expense, today }: { expense: Expense; today: string }) {
-  const summary = paymentSummary(expense.installments ?? []);
+  const summary = paymentSummary(expense.installments ?? [], today);
+  if (summary.scheduledOn) {
+    return <span className="text-xs font-medium text-muted-foreground">{`${summary.label} em ${formatDate(summary.scheduledOn)}`}</span>;
+  }
   if (summary.settled) return <span className="text-xs font-medium text-success">{summary.label}</span>;
   const overdue = summary.nextDue !== null && summary.nextDue < today;
   const next = summary.nextDue ? (overdue ? `venceu em ${formatDate(summary.nextDue)}` : summary.nextDue === today ? "vence hoje" : `vence em ${formatDate(summary.nextDue)}`) : null;
@@ -394,6 +397,7 @@ export default async function ExpensesPage({
                           {template.active ? null : <Badge variant="outline">Inativa</Badge>}
                           {employee ? <Badge variant="secondary">Folha</Badge> : null}
                           {template.team_managed ? <Badge variant="info">Da Equipe</Badge> : null}
+                          <Badge variant="outline">{template.auto_pay ? "Débito automático" : "Marco quando pagar"}</Badge>
                         </span>
                         <span className="text-xs text-muted-foreground">
                           Todo dia {template.day_of_month} · {template.category_name}

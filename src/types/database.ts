@@ -357,6 +357,8 @@ export interface EmployeeListItem extends Employee {
    * pagamento em dobro). Vazio para quem não é owner nem admin.
    */
   linkable_templates: LinkableTemplate[];
+  /** Como a recorrência da Equipe é paga (débito automático ou marcar quando pagar). Null sem ela. */
+  monthly_auto_pay: boolean | null;
 }
 
 export interface LinkableTemplate {
@@ -365,6 +367,12 @@ export interface LinkableTemplate {
   description: string;
   amount_cents: number;
   day_of_month: number;
+}
+
+/** Recorrência de Gastos ligada a alguém da equipe: a da própria Equipe ou uma feita à mão. */
+export interface EmployeeTemplate extends LinkableTemplate {
+  team_managed: boolean;
+  auto_pay: boolean;
 }
 
 export type VisitKind = "assessment" | "execution";

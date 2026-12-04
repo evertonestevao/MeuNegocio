@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { MaskedInput } from "@/components/masked-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AutoPayChoice } from "@/features/expenses/components/auto-pay-choice";
 import { CONTRACT_LABEL, parseEmployeeForm } from "@/features/team/schemas";
 import { centsToMoneyInput, formatCents, parseMoneyToCents } from "@/lib/money";
 import { DEFAULT_MONTHLY_HOURS, hourlyCostFromMonthly } from "@/lib/monthlyPay";
@@ -135,6 +136,8 @@ function EmployeeFields({ employee, users }: { employee?: EmployeeListItem; user
             <Field id={`${prefix}-hours`} label="Horas por mês" hint="Para o custo por hora. 220 é a jornada de 44 horas por semana.">
               <Input id={`${prefix}-hours`} name="monthlyHours" inputMode="numeric" value={hours} onChange={(event) => setHours(event.target.value)} />
             </Field>
+            {/* Salário novo: a pessoa marca quando pagar. Quem já tem, mantém o que escolheu. */}
+            <AutoPayChoice defaultAuto={employee?.monthly_auto_pay ?? false} />
             {hasMonthly ? null : clt ? (
               <Field id={`${prefix}-cost`} label="Custo por hora" hint="Sem salário: informe o custo por hora (salário e encargos divididos pelas horas do mês).">
                 <MaskedInput mask="money" id={`${prefix}-cost`} name="hourlyCost" defaultValue={details ? centsToMoneyInput(details.hourly_cost_cents) : ""} />
@@ -159,8 +162,8 @@ function EmployeeFields({ employee, users }: { employee?: EmployeeListItem; user
               dos serviços.
             </span>
             <span>
-              Em Gastos entra {formatCents(monthlyCents)} todo dia {payDay || "—"}, como recorrência
-              {clt ? ". Encargos pagos em guia (FGTS, INSS) você lança à parte." : "."} Para mudar o valor, altere aqui.
+              Em Gastos entra {formatCents(monthlyCents)} todo dia {payDay || "—"}, como recorrência, já neste mês se o dia
+              ainda não passou{clt ? ". Encargos pagos em guia (FGTS, INSS) você lança à parte." : "."} Para mudar o valor, altere aqui.
             </span>
           </div>
         ) : null}

@@ -2047,7 +2047,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"team_managed": false
+"team_managed": false,
+"auto_pay": true
 },
 {
 "id": "cdb7356d-3297-487d-8a90-003de3c7885c",
@@ -2063,7 +2064,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T22:00:27.675988+00:00",
-"team_managed": true
+"team_managed": true,
+"auto_pay": true
 }
 ],
 "expenses": [

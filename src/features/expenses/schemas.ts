@@ -110,6 +110,8 @@ export const expenseTemplateSchema = z
     startsOn: z.iso.date({ error: "Informe o início." }),
     endsOn: z.union([z.iso.date(), z.literal("")]).transform((value) => value || null),
     active: z.boolean(),
+    /** Débito automático: pago sozinho no dia. Senão, entra em A pagar e alguém dá a baixa. */
+    autoPay: z.boolean(),
   })
   .refine((template) => !template.endsOn || template.endsOn >= template.startsOn, {
     message: "O fim precisa ser depois do início.",
@@ -127,6 +129,7 @@ export function parseExpenseTemplateForm(formData: FormData): ExpenseTemplateInp
     startsOn: text(formData, "startsOn"),
     endsOn: text(formData, "endsOn"),
     active: formData.get("active") === "on",
+    autoPay: formData.get("autoPay") === "auto",
   });
 }
 

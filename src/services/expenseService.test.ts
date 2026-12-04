@@ -110,7 +110,7 @@ describe("recorrência da Equipe", () => {
   const TEMPLATE_INPUT = { description: "Salário à mão", categoryId: "c1", amountCents: 200000, employeeId: "e1", dayOfMonth: 5, startsOn: TODAY, endsOn: null, active: true };
   const managed: ExpenseTemplate = {
     id: "t-team", description: "Salário — Ana", category_id: "c1", category_name: "Funcionários", amount_cents: 300000,
-    employee_id: "e1", day_of_month: 5, starts_on: TODAY, ends_on: null, active: true, team_managed: true,
+    employee_id: "e1", day_of_month: 5, starts_on: TODAY, ends_on: null, active: true, team_managed: true, auto_pay: false,
   };
 
   it("não é editada nem excluída em Gastos", async () => {
@@ -145,7 +145,7 @@ describe("validação de gastos", () => {
   });
 
   it("recorrência usa dia de 1 a 28 e fim depois do início", () => {
-    const valid = { description: "Aluguel", categoryId: CATEGORY, amountCents: "100", employeeId: "", dayOfMonth: "5", startsOn: "2026-01-01", endsOn: "", active: true };
+    const valid = { description: "Aluguel", categoryId: CATEGORY, amountCents: "100", employeeId: "", dayOfMonth: "5", startsOn: "2026-01-01", endsOn: "", active: true, autoPay: false };
     expect(expenseTemplateSchema.safeParse(valid).success).toBe(true);
     expect(expenseTemplateSchema.safeParse({ ...valid, dayOfMonth: "29" }).success).toBe(false);
     expect(expenseTemplateSchema.safeParse({ ...valid, dayOfMonth: "0" }).success).toBe(false);

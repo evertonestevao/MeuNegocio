@@ -1,7 +1,7 @@
 import type { EmployeeInput } from "@/features/team/schemas";
 import { AppError } from "@/lib/errors";
 import type { ActorContext } from "@/server/actor";
-import type { Employee, EmployeeListItem, EmployeePaymentDetails, LinkableTemplate } from "@/types/database";
+import type { Employee, EmployeeListItem, EmployeePaymentDetails, EmployeeTemplate } from "@/types/database";
 import { permissionService } from "./permissionService";
 
 /**
@@ -21,8 +21,8 @@ export interface EmployeeRepository {
   get(companyId: string, employeeId: string): Promise<Employee | null>;
   listDetails(companyId: string): Promise<EmployeePaymentDetails[]>;
   listUpcomingVisits(companyId: string, fromDate: string): Promise<UpcomingVisitRow[]>;
-  /** Recorrências de Gastos feitas à mão para alguém da equipe (sem a da própria Equipe). */
-  listLinkableTemplates(companyId: string): Promise<LinkableTemplate[]>;
+  /** Recorrências de Gastos ligadas a alguém da equipe: a da Equipe e as feitas à mão. */
+  listEmployeeTemplates(companyId: string): Promise<EmployeeTemplate[]>;
   /**
    * Cria (employeeId null) ou atualiza a pessoa, os dados de pagamento e a recorrência mensal dela numa
    * transação só, no banco. Devolve o id da pessoa.
@@ -61,7 +61,7 @@ export function createEmployeeService(repo: EmployeeRepository) {
         repo.list(actor.companyId),
         canSeeDetails ? repo.listDetails(actor.companyId) : Promise.resolve([]),
         repo.listUpcomingVisits(actor.companyId, today),
-        canSeeDetails ? repo.listLinkableTemplates(actor.companyId) : Promise.resolve([]),
+        canSeeDetails ? repo.listEmployeeTemplates(actor.companyId) : Promise.resolve([]),
       ]);
       const detailsById = new Map(details.map((row) => [row.employee_id, row]));
       return employees
@@ -74,7 +74,10 @@ export function createEmployeeService(repo: EmployeeRepository) {
               ? { visit_date: visits[0].visit_date, starts_at: visits[0].starts_at, client_name: visits[0].client_name }
               : null,
             upcoming_count: visits.length,
-            linkable_templates: templates.filter((template) => template.employee_id === employee.id),
+            linkable_templates: templates
+              .filter((template) => template.employee_id === employee.id && !template.team_managed)
+              .map(({ id, employee_id, description, amount_cents, day_of_month }) => ({ id, employee_id, description, amount_cents, day_of_month })),
+            monthly_auto_pay: templates.find((template) => template.employee_id === employee.id && template.team_managed)?.auto_pay ?? null,
           };
         })
         .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "pt-BR"));

@@ -69,6 +69,14 @@ begin
     if n <> 1 then raise exception 'FALHA folha: salário do mês não lançado na hora'; end if;
   end if;
 
+  -- Sem dizer como paga, o salário novo fica a pagar (não aparece pago antes da baixa).
+  if extract(day from current_date) <= 10 and exists (
+    select 1 from public.expenses e join public.expense_installments i on i.expense_id = e.id
+    where e.template_id = v_tpl.id and i.paid_on is not null
+  ) then
+    raise exception 'FALHA folha: salário que se marca quando pagar já saiu pago';
+  end if;
+
   -- Mudou o salário: a mesma recorrência muda, sem criar outra.
   perform public.save_employee(v_co, v_id, jsonb_build_object(
     'name', 'Ana Souza', 'active', true, 'contract_type', 'clt', 'monthly_pay_cents', 250000, 'pay_day', 10));
@@ -89,6 +97,17 @@ begin
       and e.expense_date = date_trunc('month', current_date)::date + 9 and i.due_date = e.expense_date
       and e.description = 'Salário — Ana Souza';
     if n <> 1 then raise exception 'FALHA folha: lançamento do mês não acompanhou o salário'; end if;
+  end if;
+
+  -- Débito automático: o lançamento do mês que ainda não venceu passa a contar como pago no dia.
+  perform public.save_employee(v_co, v_id, jsonb_build_object(
+    'name', 'Ana Souza', 'active', true, 'contract_type', 'clt', 'monthly_pay_cents', 250000, 'pay_day', 10, 'auto_pay', true));
+  if not (select auto_pay from public.expense_templates where id = v_tpl.id) then raise exception 'FALHA folha: débito automático não gravado'; end if;
+  if extract(day from current_date) <= 10 and not exists (
+    select 1 from public.expenses e join public.expense_installments i on i.expense_id = e.id and i.deleted_at is null
+    where e.template_id = v_tpl.id and e.deleted_at is null and i.paid_on = e.expense_date
+  ) then
+    raise exception 'FALHA folha: débito automático sem o pagamento marcado no dia';
   end if;
 
   -- Desativou a pessoa: a recorrência para.
@@ -144,6 +163,29 @@ begin
       'e770d000-0000-4000-8000-00000000000b');
     raise exception 'FALHA folha: ligou recorrência da B' using errcode = 'MN999';
   exception when sqlstate 'P0001' then null; end;
+end $$;
+
+-- Recorrência que já existia fica em débito automático (como antes); a feita à mão que se marca
+-- quando pagar gera o lançamento a pagar.
+do $$
+declare
+  v_co uuid := 'e770c000-0000-4000-8000-00000000000a';
+  v_cat uuid := (select id from public.expense_categories where company_id = 'e770c000-0000-4000-8000-00000000000a' limit 1);
+  v_auto uuid;
+  v_manual uuid;
+  v_month date := date_trunc('month', current_date)::date;
+begin
+  insert into public.expense_templates (company_id, description, category_id, amount_cents, day_of_month, starts_on)
+  values (v_co, 'Internet', v_cat, 15000, 28, v_month) returning id into v_auto;
+  insert into public.expense_templates (company_id, description, category_id, amount_cents, day_of_month, starts_on, auto_pay)
+  values (v_co, 'Aluguel', v_cat, 200000, 28, v_month, false) returning id into v_manual;
+  perform public.generate_expenses_now(v_co, current_date);
+  if (select i.paid_on from public.expenses e join public.expense_installments i on i.expense_id = e.id where e.template_id = v_auto) is null then
+    raise exception 'FALHA folha: débito automático gerado a pagar';
+  end if;
+  if (select i.paid_on from public.expenses e join public.expense_installments i on i.expense_id = e.id where e.template_id = v_manual) is not null then
+    raise exception 'FALHA folha: marcar quando pagar gerado como pago';
+  end if;
 end $$;
 
 -- Ligar uma recorrência feita à mão: ela vira a da Equipe, sem criar outra; a antiga da Equipe sai.

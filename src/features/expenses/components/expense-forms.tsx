@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { DialogForm } from "@/components/dialog-form";
 import { InfoHint } from "@/components/info-hint";
 import { Button } from "@/components/ui/button";
+import { AutoPayChoice } from "@/features/expenses/components/auto-pay-choice";
 import { MaskedInput } from "@/components/masked-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -443,6 +444,8 @@ function TemplateFields({ template, options, defaultStart }: { template?: Expens
         <Field id={`${prefix}-end`} label="Fim (opcional)">
           <Input id={`${prefix}-end`} name="endsOn" type="date" defaultValue={template?.ends_on ?? ""} />
         </Field>
+        {/* Nova: a pessoa marca quando pagar. A que já existe mantém o que tem. */}
+        <AutoPayChoice defaultAuto={template?.auto_pay ?? false} />
       </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="active" defaultChecked={template?.active ?? true} className="size-4" />

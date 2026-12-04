@@ -92,9 +92,17 @@ export function summarizePayables(items: Pick<ExpenseInstallment, "paid_on" | "d
 }
 
 /** Resumo do pagamento do gasto, para a lista: "Pago", "A pagar até 10/12" ou "1 de 3 parcelas pagas". */
-export function paymentSummary(installments: Pick<ExpenseInstallment, "paid_on" | "due_date">[]): { label: string; settled: boolean; nextDue: string | null } {
+export function paymentSummary(
+  installments: Pick<ExpenseInstallment, "paid_on" | "due_date">[],
+  today?: string,
+): { label: string; settled: boolean; nextDue: string | null; scheduledOn?: string } {
   const open = installments.filter((item) => !item.paid_on).toSorted((a, b) => a.due_date.localeCompare(b.due_date));
   const paid = installments.length - open.length;
+  // Débito automático de recorrência: o pagamento está marcado para uma data que ainda não chegou.
+  const scheduled = today ? installments.filter((item) => item.paid_on && item.paid_on > today).map((item) => item.paid_on!).sort()[0] : undefined;
+  if (installments.length > 0 && open.length === 0 && scheduled) {
+    return { label: "Débito automático", settled: true, nextDue: null, scheduledOn: scheduled };
+  }
   if (installments.length === 0 || open.length === 0) {
     return { label: installments.length > 1 ? `${installments.length} parcelas pagas` : "Pago", settled: true, nextDue: null };
   }

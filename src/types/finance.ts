@@ -159,6 +159,8 @@ export interface ExpenseTemplate {
   active: boolean;
   /** Mantida pela Equipe (salário ou valor fixo por mês da pessoa): edita-se lá, não em Gastos. */
   team_managed: boolean;
+  /** Débito automático: o lançamento conta como pago no dia. Senão, entra em A pagar. */
+  auto_pay: boolean;
 }
 
 /** Condições de pagamento combinadas no orçamento. Sem datas: as parcelas contam do fechamento. */

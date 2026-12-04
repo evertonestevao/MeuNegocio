@@ -187,6 +187,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Em Gastos, abra a aba Recorrentes e toque em Nova recorrência.",
       "Informe descrição, categoria, valor e o dia do mês (de 1 a 28).",
       "Escolha o início e, se tiver, o fim. Com um funcionário escolhido, vira folha.",
+      "Em Como paga, escolha Eu marco quando pagar (entra em A pagar) ou Débito automático (conta como pago no dia).",
       "Salve.",
     ],
     tips: [
@@ -299,7 +300,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Em Equipe, toque em Nova pessoa, ou no lápis de quem já está cadastrado.",
       "Em Contrato, escolha CLT, PJ ou Autônomo. Para PJ e autônomo, em Como recebe, escolha Valor fixo por mês.",
       "Informe o Salário mensal (ou Valor pago por mês) e o Dia do pagamento, de 1 a 28.",
-      "Se quiser, informe os Encargos (%) e as Horas por mês (220 já vem preenchido). Confira o custo por hora calculado.",
+      "Se quiser, informe os Encargos (%) e as Horas por mês (220 já vem preenchido). Em Como paga, escolha Eu marco quando pagar ou Débito automático.",
       "Toque em Salvar. A recorrência aparece em Gastos, na aba Recorrentes, com a marca Da Equipe.",
     ],
     tips: [

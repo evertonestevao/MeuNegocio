@@ -67,6 +67,8 @@ const employeeFields = z.object({
   monthlyHours: optionalInteger(1, 744, "Informe as horas por mês, de 1 a 744."),
   payDay: optionalInteger(1, 28, "Informe o dia do pagamento, de 1 a 28."),
   linkTemplateId: z.union([z.uuid(), z.literal("")]).transform((value) => value || null),
+  /** Como a recorrência do pagamento mensal é paga: débito automático ou marcar quando pagar. */
+  autoPay: z.boolean(),
 });
 
 /**
@@ -96,6 +98,7 @@ export const employeeSchema = employeeFields
         ? hourlyCostFromMonthly(input.monthlyPayCents, input.chargesPercent, input.monthlyHours ?? DEFAULT_MONTHLY_HOURS)
         : input.hourlyCostCents,
       linkTemplateId: monthly ? input.linkTemplateId : null,
+      autoPay: monthly ? input.autoPay : false,
     };
   });
 
@@ -124,5 +127,6 @@ export function parseEmployeeForm(formData: FormData): EmployeeInput {
     monthlyHours: text("monthlyHours"),
     payDay: text("payDay"),
     linkTemplateId: text("linkTemplateId"),
+    autoPay: text("autoPay") === "auto",
   });
 }

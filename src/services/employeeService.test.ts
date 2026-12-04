@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EmployeeInput } from "@/features/team/schemas";
 import { parseEmployeeForm } from "@/features/team/schemas";
 import type { ActorContext } from "@/server/actor";
-import type { Employee, EmployeePaymentDetails, LinkableTemplate } from "@/types/database";
+import type { Employee, EmployeePaymentDetails, EmployeeTemplate } from "@/types/database";
 import { createEmployeeService, type EmployeeRepository, type UpcomingVisitRow } from "./employeeService";
 
 const OWNER: ActorContext = { companyId: "co", role: "owner" };
@@ -26,7 +26,7 @@ function makeRepo() {
     get: vi.fn(async (): Promise<Employee | null> => employee({})),
     listDetails: vi.fn(async (): Promise<EmployeePaymentDetails[]> => []),
     listUpcomingVisits: vi.fn(async (): Promise<UpcomingVisitRow[]> => []),
-    listLinkableTemplates: vi.fn(async (): Promise<LinkableTemplate[]> => []),
+    listEmployeeTemplates: vi.fn(async (): Promise<EmployeeTemplate[]> => []),
     save: vi.fn(async () => "e1"),
     softDelete: vi.fn(async () => undefined),
     hasHistory: vi.fn(async () => false),
@@ -78,16 +78,22 @@ describe("equipe", () => {
   it("só owner e admin recebem as recorrências de Gastos que podem virar a da Equipe, cada uma na sua pessoa", async () => {
     const repo = makeRepo();
     repo.list.mockResolvedValue([employee({ id: "a" }), employee({ id: "b", name: "Bia" })]);
-    repo.listLinkableTemplates.mockResolvedValue([{ id: "t1", employee_id: "b", description: "Salário Bia", amount_cents: 200000, day_of_month: 5 }]);
+    repo.listEmployeeTemplates.mockResolvedValue([
+      { id: "t1", employee_id: "b", description: "Salário Bia", amount_cents: 200000, day_of_month: 5, team_managed: false, auto_pay: true },
+      { id: "t2", employee_id: "a", description: "Salário — Ana", amount_cents: 300000, day_of_month: 5, team_managed: true, auto_pay: false },
+    ]);
     const rows = await createEmployeeService(repo).list(OWNER, "2026-10-31");
-    expect(rows.find((row) => row.id === "b")?.linkable_templates).toHaveLength(1);
+    expect(rows.find((row) => row.id === "b")?.linkable_templates.map((template) => template.id)).toEqual(["t1"]);
+    expect(rows.find((row) => row.id === "b")?.monthly_auto_pay).toBeNull();
+    // A da Equipe não é oferecida para ligar; dela sai como é paga.
     expect(rows.find((row) => row.id === "a")?.linkable_templates).toEqual([]);
+    expect(rows.find((row) => row.id === "a")?.monthly_auto_pay).toBe(false);
 
     const memberRepo = makeRepo();
     memberRepo.list.mockResolvedValue([employee({})]);
     const [row] = await createEmployeeService(memberRepo).list(MEMBER, "2026-10-31");
     expect(row.linkable_templates).toEqual([]);
-    expect(memberRepo.listLinkableTemplates).not.toHaveBeenCalled();
+    expect(memberRepo.listEmployeeTemplates).not.toHaveBeenCalled();
   });
 
   it("cria e atualiza pela gravação única (pessoa, pagamento e recorrência)", async () => {
