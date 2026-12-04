@@ -218,7 +218,7 @@ export default async function DashboardPage() {
         ) : null}
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2"><CalendarDays className="size-4 text-info" /> Hoje</CardTitle>

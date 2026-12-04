@@ -105,7 +105,7 @@ export function ServiceCostSection({
       ) : null}
 
       {/* Planejado x realizado, lado a lado. A mão de obra detalha as horas, abaixo do realizado. */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
@@ -136,7 +136,7 @@ export function ServiceCostSection({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="lg:flex-1">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="size-4 text-info" /> Mão de obra

@@ -134,7 +134,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
       {listed.length === 0 ? (
         <EmptyState icon={Clock} title="Nenhum prestador" description="Cadastre pessoas como PJ ou autônomo em Equipe para calcular as horas a pagar." />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <Card className="py-0">
             <ul className="flex flex-col divide-y">
               {listed.map((person) => (
