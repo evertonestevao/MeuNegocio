@@ -106,7 +106,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Financeiro</h1>
           <p className="hidden text-sm text-muted-foreground sm:block">Faturado é o que foi vendido (serviços fechados); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
         </div>
-        <ReportButton companyName={active.name} cards={cards} today={today} />
+        <ReportButton companyName={active.name} cards={cards} today={today} compact />
       </div>
 
       {/* Abas: Mês a mês (o mês escolhido nas setas) e Próximos meses (a partir de hoje). */}

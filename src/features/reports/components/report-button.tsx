@@ -44,14 +44,24 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 }
 
 /** Abre as escolhas do relatório financeiro e baixa o arquivo. */
-export function ReportButton({ companyName, cards, today }: { companyName: string; cards: PaymentCard[]; today: string }) {
+export function ReportButton({
+  companyName,
+  cards,
+  today,
+  compact = false,
+}: {
+  companyName: string;
+  cards: PaymentCard[];
+  today: string;
+  /** No celular, só o ícone (com o nome para leitor de tela), para não ocupar o topo. */
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const form = useReportForm({ companyName, cards, today, onDone: () => setOpen(false) });
   return (
     <>
-      {/* No celular, só o ícone (com o nome para leitor de tela), para não ocupar o topo. */}
-      <Button variant="outline" onClick={() => setOpen(true)} aria-label="Relatório" title="Relatório" className="max-sm:size-10 max-sm:px-0">
-        <FileDown className="size-4" /> <span className="max-sm:sr-only">Relatório</span>
+      <Button variant="outline" onClick={() => setOpen(true)} title="Relatório" className={compact ? "max-sm:size-10 max-sm:px-0" : undefined}>
+        <FileDown className="size-4" /> <span className={compact ? "max-sm:sr-only" : undefined}>Relatório</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">

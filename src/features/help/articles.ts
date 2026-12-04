@@ -219,7 +219,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "dinheiro",
     summary: "Confira as entradas e saídas de qualquer período e as faturas dos cartões.",
     steps: [
-      "Em Financeiro ou em Gastos, toque em Relatório (no celular, é o ícone de download ao lado do título).",
+      "Em Financeiro ou em Gastos, toque em Relatório (no Financeiro, pelo celular, é o ícone de download ao lado do título).",
       "Escolha Extrato (entradas e saídas) ou Cartões (pelo vencimento da fatura).",
       "Escolha o período ou use os atalhos: este mês, mês passado, esta semana, semana passada.",
       "No Extrato, filtre entradas, saídas e a forma. Em Cartões, marque os cartões.",
