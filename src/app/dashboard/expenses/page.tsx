@@ -392,6 +392,7 @@ export default async function ExpensesPage({
                           {template.description}
                           {template.active ? null : <Badge variant="outline">Inativa</Badge>}
                           {employee ? <Badge variant="secondary">Folha</Badge> : null}
+                          {template.team_managed ? <Badge variant="info">Da Equipe</Badge> : null}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           Todo dia {template.day_of_month} · {template.category_name}
@@ -401,10 +402,16 @@ export default async function ExpensesPage({
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-medium tabular-nums">{formatCents(template.amount_cents)}</span>
-                        <div className="flex">
-                          <EditTemplateButton template={template} options={options} />
-                          <DeleteTemplateButton template={template} />
-                        </div>
+                        {template.team_managed ? (
+                          <Link href="/dashboard/team" className="text-xs font-medium text-primary hover:underline">
+                            Alterar na Equipe
+                          </Link>
+                        ) : (
+                          <div className="flex">
+                            <EditTemplateButton template={template} options={options} />
+                            <DeleteTemplateButton template={template} />
+                          </div>
+                        )}
                       </div>
                     </li>
                   );

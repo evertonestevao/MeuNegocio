@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ExpenseInput } from "@/features/expenses/schemas";
 import { expenseSchema, expenseTemplateSchema, supplierSchema, supplierSearchKey, type SupplierPurchaseFilters } from "@/features/expenses/schemas";
 import type { ActorContext } from "@/server/actor";
-import type { Expense, ExpenseCategory, Supplier, SupplierSpend } from "@/types/finance";
+import type { Expense, ExpenseCategory, ExpenseTemplate, Supplier, SupplierSpend } from "@/types/finance";
 import {
   buildSupplierStats,
   createExpenseService,
@@ -102,6 +102,34 @@ describe("gastos", () => {
       { categoryId: "b", name: "B", totalCents: 500 },
       { categoryId: "a", name: "A", totalCents: 150 },
     ]);
+  });
+});
+
+describe("recorrência da Equipe", () => {
+  const TEMPLATE_INPUT = { description: "Salário à mão", categoryId: "c1", amountCents: 200000, employeeId: "e1", dayOfMonth: 5, startsOn: TODAY, endsOn: null, active: true };
+  const managed: ExpenseTemplate = {
+    id: "t-team", description: "Salário — Ana", category_id: "c1", category_name: "Funcionários", amount_cents: 300000,
+    employee_id: "e1", day_of_month: 5, starts_on: TODAY, ends_on: null, active: true, team_managed: true,
+  };
+
+  it("não é editada nem excluída em Gastos", async () => {
+    const repo = makeRepo();
+    repo.listTemplates.mockResolvedValue([managed] as never);
+    const service = createExpenseService(repo);
+    await expect(service.saveTemplate(OWNER, "t-team", TEMPLATE_INPUT as never)).rejects.toThrow("vem da Equipe");
+    await expect(service.removeTemplate(OWNER, "t-team")).rejects.toThrow("vem da Equipe");
+    expect(repo.updateTemplate).not.toHaveBeenCalled();
+    expect(repo.softDeleteTemplate).not.toHaveBeenCalled();
+  });
+
+  it("quem já tem a da Equipe não ganha outra à mão (pagaria em dobro)", async () => {
+    const repo = makeRepo();
+    repo.listTemplates.mockResolvedValue([managed] as never);
+    const service = createExpenseService(repo);
+    await expect(service.saveTemplate(OWNER, null, TEMPLATE_INPUT as never)).rejects.toThrow("cadastrado na Equipe");
+    expect(repo.insertTemplate).not.toHaveBeenCalled();
+    await service.saveTemplate(OWNER, null, { ...TEMPLATE_INPUT, employeeId: "outra" } as never);
+    expect(repo.insertTemplate).toHaveBeenCalled();
   });
 });
 

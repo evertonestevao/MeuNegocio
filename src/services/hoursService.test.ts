@@ -3,7 +3,7 @@ import type { TimeEntryInput } from "@/features/hours/schemas";
 import { timeEntrySchema } from "@/features/hours/schemas";
 import type { ActorContext } from "@/server/actor";
 import type { HoursEmployee, HoursMonth, TimeEntry, TimeSuggestion } from "@/types/finance";
-import { createHoursService, summarizeHours, type HoursRepository } from "./hoursService";
+import { createHoursService, paysMonthly, summarizeHours, type HoursRepository } from "./hoursService";
 
 const OWNER: ActorContext = { companyId: "co", role: "owner" };
 const EMPTY: HoursMonth = { employees: [], entries: [], suggestions: [] };
@@ -48,6 +48,15 @@ describe("resumo de horas", () => {
     const [row] = summarizeHours({ employees: [person({ contract_type: "clt" })], entries: [entry({})], suggestions: [] });
     expect(row.openMinutes).toBe(240);
     expect(row.openPayCents).toBe(0);
+  });
+
+  it("prestador com valor fixo por mês tem as horas, mas nada a pagar no fechamento", () => {
+    const [row] = summarizeHours({ employees: [person({ monthly_pay_cents: 400000 })], entries: [entry({})], suggestions: [] });
+    expect(row.openMinutes).toBe(240);
+    expect(row.openPayCents).toBe(0);
+    expect(paysMonthly(row)).toBe(true);
+    expect(paysMonthly(person({ monthly_pay_cents: null }))).toBe(false);
+    expect(paysMonthly(person({ contract_type: "clt" }))).toBe(true);
   });
 
   it("prestadores primeiro; inativo sem horas some", () => {

@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-04 (valor da próxima cobrança no mensal; assinar outro plano no teste com cartão cancela o teste no gateway; mês pago lido no checkout concluído; comissão de cada cobrança mensal cobre 1 mês, sem depender do plano)
+**Última atualização:** 2026-12-04 (salário ou valor fixo por mês na Equipe, com custo por hora calculado e recorrência em Gastos mantida pela Equipe)
 
 ## Sumário
 
@@ -518,13 +518,14 @@ Tela em `/dashboard/team`. O técnico não acessa.
 | Função | Quem | Regras |
 |---|---|---|
 | **Ver a lista** | Owner, admin, member | Member vê só nome, função, situação e próximas visitas. |
-| **Cadastrar e editar** | Owner, admin | Nome, função, telefone, contrato (CLT, PJ ou autônomo), custo por hora, valor pago por hora, razão social, CPF ou CNPJ, Pix e ativo. |
+| **Cadastrar e editar** | Owner, admin | Nome, função, telefone, contrato (CLT, PJ ou autônomo), razão social, CPF ou CNPJ, Pix e ativo. **Como recebe:** CLT recebe por mês; PJ e autônomo escolhem **Por hora** (valor pago por hora, pago no fechamento das horas, e custo por hora opcional) ou **Valor fixo por mês**. |
+| **Pagamento mensal** (salário do CLT ou valor fixo do PJ e autônomo) | Owner, admin | Valor mensal, **dia do pagamento** (1 a 28), **encargos (%)** opcionais (0 a 200, vazio conta 0; a dica pede para confirmar com o contador) e **horas por mês** (220 por padrão). O **custo por hora é calculado**: valor × (1 + encargos) ÷ horas, mostrado na tela antes de salvar, e é o que entra na mão de obra dos serviços. Ao salvar, a pessoa ganha uma **recorrência em Gastos** com o valor mensal (sem os encargos; guias de FGTS e INSS se lançam à parte), na categoria Funcionários (CLT) ou Prestadores (PJ e autônomo), começando no próximo dia de pagamento a partir de hoje. Essa recorrência é **da Equipe**: em Gastos aparece com "Da Equipe" e "Alterar na Equipe", não é editada nem excluída lá, e não se cria outra à mão para a mesma pessoa. Mudar valor, dia ou nome na Equipe muda a recorrência dos próximos meses (o que já foi lançado não muda); desativar a pessoa, apagar o valor mensal ou passar para "Por hora" para a recorrência. Se a pessoa já tinha uma recorrência feita à mão em Gastos, o formulário oferece usá-la (já escolhida quando é uma só), para não lançar em dobro. CLT sem salário informado continua com o custo por hora digitado à mão. Com valor mensal não há valor pago por hora (o banco recusa os dois juntos: pagaria em dobro). Pessoa, pagamento e recorrência são gravados juntos pela função `save_employee`. |
 | **Vincular usuário** | Owner, admin | Opcional: nem toda pessoa tem login. O usuário precisa ser membro da empresa, e cada usuário se vincula a uma pessoa só. O vínculo é o que dá ao técnico acesso às próprias visitas. |
 | **Excluir** | Owner, admin | Soft delete. Quem aparece em visita, gasto ou hora não é excluído, só desativado. |
 
 Telefone, contrato e dados de pagamento ficam em uma tabela separada (`employee_payment_details`), que só owner e admin leem. Esses dados não entram na auditoria.
 
-Código: `src/services/employeeService.ts`, `src/server/actions/team.ts`, `src/features/team/`.
+Código: `src/services/employeeService.ts`, `src/server/actions/team.ts`, `src/features/team/`, `src/lib/monthlyPay.ts` e a função `save_employee` (migration `20261204110000_employee_monthly_pay.sql`). Testes: `src/services/employeeService.test.ts`, `src/lib/monthlyPay.test.ts` e `supabase/tests/employee_monthly_pay_test.sql` (isolamento entre empresas, papéis, recorrência e fechamento recusado).
 
 ## 20. Agenda
 
@@ -588,9 +589,9 @@ Tela em `/dashboard/hours`, só para owner e admin, com o recurso `hours` do pla
 | **Horas avulsas** | Pessoa, data, entrada, saída, intervalo, cliente opcional e observações. Só até hoje. |
 | **Sobreposição** | A mesma pessoa não tem duas horas no mesmo horário; o banco bloqueia. |
 | **Status** | Pendente, aprovado ou pago. A ordem de serviço concluída gera pendentes, sem duplicar; quem já tem horas nesse horário continua como sugestão. |
-| **Fechar e pagar** | Só PJ e autônomo, com valor por hora cadastrado. Paga o que está na lista do mês, inclusive sugestões, lança um gasto e marca como pago, tudo na mesma transação. O valor é calculado sobre o total de minutos. |
+| **Fechar e pagar** | Só PJ e autônomo que recebem por hora, com valor por hora cadastrado. Quem recebe valor fixo por mês não fecha horas (recebe pela recorrência da Equipe; o banco recusa) e aparece com o valor mensal na lista. Paga o que está na lista do mês, inclusive sugestões, lança um gasto e marca como pago, tudo na mesma transação. O valor é calculado sobre o total de minutos. |
 | **Pago** | Não muda nem é excluído. Excluir o gasto em Gastos devolve as horas para aprovado, e elas podem ser fechadas de novo. |
-| **CLT** | Aparece só ao pedir "Mostrar também CLT" e não fecha horas: recebe por recorrência em Gastos. |
+| **CLT** | Aparece só ao pedir "Mostrar também CLT" e não fecha horas: recebe por recorrência em Gastos, cadastrada pelo salário na Equipe ou à mão. |
 
 Toda escrita passa por funções do banco. Testes em `supabase/tests/rls_test.sql`.
 
@@ -611,7 +612,7 @@ Tela em `/dashboard/expenses`, só para owner e admin, com Lançamentos (calend�
 | **Ficha do fornecedor** | Em `/dashboard/expenses/suppliers/[id]` (toque no nome do fornecedor na aba). Mostra o cadastro, a visão geral (total comprado, ticket médio, faixa de preço entre a menor e a maior compra, última compra e desde quando) e o histórico de compras, filtrável por descrição (sem diferença de acento ou maiúscula) e por faixa de preço, com ordenação por mais recentes ou maior valor. Só leitura; editar o cadastro abre o mesmo formulário da aba. |
 | **Cartões** (aba) | Cadastro só com o apelido de cada cartão da empresa ("Nubank PJ"); número de cartão é recusado na tela, no servidor e no banco. No gasto com forma "Cartão de crédito", um campo diz qual cartão foi usado (com um cartão só cadastrado, ele já vem escolhido no gasto novo). Excluir o cartão mantém o nome nos gastos já lançados. Só owner e admin; entra na auditoria. |
 | **Relatório** (botão em Gastos e no Financeiro; no Financeiro pelo celular, só o ícone de download ao lado do título) | Abre as escolhas e baixa o arquivo, em **PDF ou Excel** (chave de escolha). **Extrato:** entradas pela data do recebimento e saídas pela data do pagamento, com filtro de entradas, saídas e forma de pagamento, e os totais. **Cartões:** gastos no crédito pelo **vencimento da fatura**, pagos ou a pagar, de um ou mais cartões (e os sem cartão informado), com total por cartão e geral. Período livre de até 1 ano, com atalhos (este mês, mês passado, esta semana, semana passada; a semana vai de segunda a domingo). No Excel, valores e datas são números e datas de verdade e os totais são fórmulas, para ajustar na planilha. Mostra só o que foi lançado no sistema: não substitui o extrato do banco. Só owner e admin; funciona na demonstração. |
-| **Recorrências** | Valor, categoria, dia de 1 a 28, início, fim opcional, ativa e funcionário opcional. Com funcionário, gera folha. |
+| **Recorrências** | Valor, categoria, dia de 1 a 28, início, fim opcional, ativa e funcionário opcional. Com funcionário, gera folha. A recorrência criada pelo pagamento mensal da Equipe aparece com **"Da Equipe"** e o link **"Alterar na Equipe"**: só muda por lá (ver Equipe). |
 | **Geração mensal** | Um lançamento por mês para cada recorrência, por job idempotente, respeitando início e fim e sem gerar mês futuro. O job roda todo dia, por causa do fuso de cada empresa, e o botão "Gerar recorrentes do mês" faz o mesmo na hora. Excluir o lançamento de um mês não o faz voltar. |
 | **Editar um lançamento gerado** | Muda só aquele mês. Editar a recorrência vale para os próximos. |
 | **Excluir recorrência** | O que já foi gerado continua. |

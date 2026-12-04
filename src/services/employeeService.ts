@@ -1,7 +1,7 @@
 import type { EmployeeInput } from "@/features/team/schemas";
 import { AppError } from "@/lib/errors";
 import type { ActorContext } from "@/server/actor";
-import type { Employee, EmployeeListItem, EmployeePaymentDetails } from "@/types/database";
+import type { Employee, EmployeeListItem, EmployeePaymentDetails, LinkableTemplate } from "@/types/database";
 import { permissionService } from "./permissionService";
 
 /**
@@ -21,8 +21,13 @@ export interface EmployeeRepository {
   get(companyId: string, employeeId: string): Promise<Employee | null>;
   listDetails(companyId: string): Promise<EmployeePaymentDetails[]>;
   listUpcomingVisits(companyId: string, fromDate: string): Promise<UpcomingVisitRow[]>;
-  insert(companyId: string, input: EmployeeInput): Promise<Employee>;
-  update(companyId: string, employeeId: string, input: EmployeeInput): Promise<void>;
+  /** Recorrências de Gastos feitas à mão para alguém da equipe (sem a da própria Equipe). */
+  listLinkableTemplates(companyId: string): Promise<LinkableTemplate[]>;
+  /**
+   * Cria (employeeId null) ou atualiza a pessoa, os dados de pagamento e a recorrência mensal dela numa
+   * transação só, no banco. Devolve o id da pessoa.
+   */
+  save(companyId: string, employeeId: string | null, input: EmployeeInput): Promise<string>;
   softDelete(companyId: string, employeeId: string): Promise<void>;
   /** Quem aparece em visita, gasto ou hora não é excluído, só desativado. */
   hasHistory(companyId: string, employeeId: string): Promise<boolean>;
@@ -52,10 +57,11 @@ export function createEmployeeService(repo: EmployeeRepository) {
     async list(actor: ActorContext, today: string): Promise<EmployeeListItem[]> {
       requireView(actor);
       const canSeeDetails = permissionService.canManageTeam(actor.role);
-      const [employees, details, upcoming] = await Promise.all([
+      const [employees, details, upcoming, templates] = await Promise.all([
         repo.list(actor.companyId),
         canSeeDetails ? repo.listDetails(actor.companyId) : Promise.resolve([]),
         repo.listUpcomingVisits(actor.companyId, today),
+        canSeeDetails ? repo.listLinkableTemplates(actor.companyId) : Promise.resolve([]),
       ]);
       const detailsById = new Map(details.map((row) => [row.employee_id, row]));
       return employees
@@ -68,20 +74,23 @@ export function createEmployeeService(repo: EmployeeRepository) {
               ? { visit_date: visits[0].visit_date, starts_at: visits[0].starts_at, client_name: visits[0].client_name }
               : null,
             upcoming_count: visits.length,
+            linkable_templates: templates.filter((template) => template.employee_id === employee.id),
           };
         })
         .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "pt-BR"));
     },
 
-    async create(actor: ActorContext, input: EmployeeInput): Promise<Employee> {
+    /** Pessoa nova; com valor mensal, já ganha a recorrência em Gastos. */
+    async create(actor: ActorContext, input: EmployeeInput): Promise<string> {
       requireManage(actor);
-      return repo.insert(actor.companyId, input);
+      return repo.save(actor.companyId, null, input);
     },
 
+    /** Mudou o valor mensal ou desativou: a recorrência acompanha, dos próximos meses em diante. */
     async update(actor: ActorContext, employeeId: string, input: EmployeeInput): Promise<void> {
       requireManage(actor);
       await requireEmployee(actor, employeeId);
-      await repo.update(actor.companyId, employeeId, input);
+      await repo.save(actor.companyId, employeeId, input);
     },
 
     async remove(actor: ActorContext, employeeId: string): Promise<void> {

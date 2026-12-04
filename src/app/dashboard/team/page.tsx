@@ -61,7 +61,11 @@ export default async function TeamPage() {
                 const details = employee.details;
                 const facts = [
                   employee.job_title,
-                  details?.hourly_pay_cents ? `${formatCents(details.hourly_pay_cents)}/h pago` : null,
+                  details?.monthly_pay_cents
+                    ? `${formatCents(details.monthly_pay_cents)}/mês, dia ${details.pay_day} · custo ${formatCents(details.hourly_cost_cents)}/h`
+                    : details?.hourly_pay_cents
+                      ? `${formatCents(details.hourly_pay_cents)}/h pago`
+                      : null,
                   details?.legal_name,
                 ].filter(Boolean);
                 return (

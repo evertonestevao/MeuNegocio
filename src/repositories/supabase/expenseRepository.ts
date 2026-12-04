@@ -205,7 +205,7 @@ export function createSupabaseExpenseRepository(client: SupabaseClient): Expense
     async listTemplates(companyId) {
       const { data, error } = await client
         .from("expense_templates")
-        .select("id, description, category_id, amount_cents, employee_id, day_of_month, starts_on, ends_on, active, category:expense_categories(name)")
+        .select("id, description, category_id, amount_cents, employee_id, day_of_month, starts_on, ends_on, active, team_managed, category:expense_categories(name)")
         .eq("company_id", companyId)
         .is("deleted_at", null)
         .order("day_of_month");

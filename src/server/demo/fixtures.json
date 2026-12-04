@@ -1070,7 +1070,11 @@
 "pix_key": null,
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
-"updated_at": "2026-10-31T20:46:51.25499+00:00"
+"updated_at": "2026-10-31T20:46:51.25499+00:00",
+"monthly_pay_cents": 320000,
+"charges_percent": 80,
+"monthly_hours": 128,
+"pay_day": 5
 },
 {
 "employee_id": "3897b6d6-9316-4e16-98e7-b15499a0d41d",
@@ -1084,7 +1088,11 @@
 "pix_key": "rafael@exemplo.com",
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
-"updated_at": "2026-10-31T20:46:51.25499+00:00"
+"updated_at": "2026-10-31T20:46:51.25499+00:00",
+"monthly_pay_cents": null,
+"charges_percent": null,
+"monthly_hours": null,
+"pay_day": null
 },
 {
 "employee_id": "50055ae5-5677-4d2c-b9ae-af7cfd0d1a07",
@@ -1098,7 +1106,11 @@
 "pix_key": "juliana@exemplo.com",
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
-"updated_at": "2026-10-31T20:46:51.25499+00:00"
+"updated_at": "2026-10-31T20:46:51.25499+00:00",
+"monthly_pay_cents": null,
+"charges_percent": null,
+"monthly_hours": null,
+"pay_day": null
 }
 ],
 "visits": [
@@ -2034,12 +2046,13 @@
 "active": true,
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
-"updated_at": "2026-10-31T20:46:51.25499+00:00"
+"updated_at": "2026-10-31T20:46:51.25499+00:00",
+"team_managed": false
 },
 {
 "id": "cdb7356d-3297-487d-8a90-003de3c7885c",
 "company_id": "cb37c235-0282-49ad-89d8-200b02325dc0",
-"description": "Salário Marina Costa",
+"description": "Salário — Marina Costa",
 "category_id": "26a27f05-9fc1-4cb5-8f2a-675c7125e98d",
 "amount_cents": 320000,
 "employee_id": "9cecc973-cbcc-4690-b2e9-3bcfc7645d1a",
@@ -2049,7 +2062,8 @@
 "active": true,
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
-"updated_at": "2026-10-31T22:00:27.675988+00:00"
+"updated_at": "2026-10-31T22:00:27.675988+00:00",
+"team_managed": true
 }
 ],
 "expenses": [
@@ -3206,21 +3220,24 @@
 "name": "Juliana Alves",
 "active": true,
 "contract_type": "freelancer",
-"hourly_pay_cents": 3500
+"hourly_pay_cents": 3500,
+"monthly_pay_cents": null
 },
 {
 "id": "9cecc973-cbcc-4690-b2e9-3bcfc7645d1a",
 "name": "Marina Costa",
 "active": true,
 "contract_type": "clt",
-"hourly_pay_cents": 0
+"hourly_pay_cents": 0,
+"monthly_pay_cents": 320000
 },
 {
 "id": "3897b6d6-9316-4e16-98e7-b15499a0d41d",
 "name": "Rafael Souza",
 "active": true,
 "contract_type": "pj",
-"hourly_pay_cents": 6000
+"hourly_pay_cents": 6000,
+"monthly_pay_cents": null
 }
 ],
 "suggestions": [

@@ -199,9 +199,9 @@ export const benefits: { icon: LucideIcon; title: string; description: string }[
   },
   {
     icon: Clock,
-    title: "Horas de prestadores",
+    title: "Equipe e pagamentos",
     description:
-      "As visitas sugerem as horas de cada PJ ou autônomo. Confira, ajuste e feche o mês: o pagamento já entra nos gastos.",
+      "Pague por hora ou por mês. Por hora, as visitas sugerem as horas de cada PJ ou autônomo e o fechamento do mês lança o pagamento. Por mês, informe o salário ou o valor fixo uma vez: o custo por hora é calculado e o pagamento entra nos gastos todo mês.",
   },
   {
     icon: Wallet,

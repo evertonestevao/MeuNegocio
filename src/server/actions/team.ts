@@ -34,11 +34,14 @@ export async function saveEmployeeAction(
       await service.update(actor, employeeId, input);
       await recordAudit({ companyId: actor.companyId, action: "employee.updated", entityType: "employee", entityId: employeeId });
     } else {
-      const employee = await service.create(actor, input);
-      await recordAudit({ companyId: actor.companyId, action: "employee.created", entityType: "employee", entityId: employee.id });
+      const employeeId = await service.create(actor, input);
+      await recordAudit({ companyId: actor.companyId, action: "employee.created", entityType: "employee", entityId: employeeId });
     }
     revalidatePath("/dashboard/team");
     revalidatePath("/dashboard/schedule");
+    // A recorrência mensal da pessoa aparece em Gastos e na previsão do Financeiro.
+    revalidatePath("/dashboard/expenses");
+    revalidatePath("/dashboard/finance");
     return { success: "Cadastro salvo" };
   } catch (err) {
     return handleError(err);

@@ -197,6 +197,8 @@ export function plannedInstallments(input: Pick<ExpenseInput, "amountCents" | "p
   return buildPayableInstallments(input.amountCents, input.payment);
 }
 
+const TEAM_MANAGED_MESSAGE = "Esta recorrência vem da Equipe: altere o valor ou o dia no cadastro da pessoa.";
+
 export function createExpenseService(repo: ExpenseRepository) {
   /** Nome digitado sem escolher da lista: usa o cadastro de mesmo nome ou cria um. */
   async function withSupplier(companyId: string, input: ExpenseInput): Promise<ExpenseInput> {
@@ -298,8 +300,22 @@ export function createExpenseService(repo: ExpenseRepository) {
       return repo.listTemplates(actor.companyId);
     },
 
+    /**
+     * A recorrência da Equipe (salário ou valor fixo por mês) só muda pela Equipe. E quem já tem a dela
+     * não ganha outra à mão para a mesma pessoa: o pagamento sairia em dobro.
+     */
     async saveTemplate(actor: ActorContext, templateId: string | null, input: ExpenseTemplateInput) {
       requireAccess(actor);
+      const templates = await repo.listTemplates(actor.companyId);
+      if (templateId && templates.find((template) => template.id === templateId)?.team_managed) {
+        throw new AppError("conflict", TEAM_MANAGED_MESSAGE);
+      }
+      if (
+        input.employeeId &&
+        templates.some((template) => template.team_managed && template.employee_id === input.employeeId && template.id !== templateId)
+      ) {
+        throw new AppError("conflict", "Esta pessoa já tem o pagamento mensal cadastrado na Equipe. Altere o valor lá.");
+      }
       if (templateId) await repo.updateTemplate(actor.companyId, templateId, input);
       else await repo.insertTemplate(actor.companyId, input);
     },
@@ -307,6 +323,10 @@ export function createExpenseService(repo: ExpenseRepository) {
     /** O que já foi gerado continua lançado. */
     async removeTemplate(actor: ActorContext, templateId: string) {
       requireAccess(actor);
+      const templates = await repo.listTemplates(actor.companyId);
+      if (templates.find((template) => template.id === templateId)?.team_managed) {
+        throw new AppError("conflict", TEAM_MANAGED_MESSAGE);
+      }
       await repo.softDeleteTemplate(actor.companyId, templateId);
     },
 

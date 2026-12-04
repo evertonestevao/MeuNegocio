@@ -36,6 +36,8 @@ export interface HoursEmployee {
   active: boolean;
   contract_type: ContractType;
   hourly_pay_cents: number;
+  /** Valor fixo por mês (salário ou prestador): recebe pela recorrência, não pelo fechamento das horas. */
+  monthly_pay_cents?: number | null;
 }
 
 export interface HoursMonth {
@@ -155,6 +157,8 @@ export interface ExpenseTemplate {
   starts_on: string;
   ends_on: string | null;
   active: boolean;
+  /** Mantida pela Equipe (salário ou valor fixo por mês da pessoa): edita-se lá, não em Gastos. */
+  team_managed: boolean;
 }
 
 /** Condições de pagamento combinadas no orçamento. Sem datas: as parcelas contam do fechamento. */

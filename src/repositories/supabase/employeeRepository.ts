@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EmployeeInput } from "@/features/team/schemas";
 import { AppError } from "@/lib/errors";
 import type { EmployeeRepository, UpcomingVisitRow } from "@/services/employeeService";
-import type { Employee, EmployeePaymentDetails } from "@/types/database";
+import type { Employee, EmployeePaymentDetails, LinkableTemplate } from "@/types/database";
 
 function fail(error: { code?: string; message?: string } | null): never {
   // Vínculo com usuário de fora da empresa, recusado pelo gatilho.
@@ -15,10 +15,13 @@ function fail(error: { code?: string; message?: string } | null): never {
 const EMPLOYEE_COLUMNS = "id, company_id, name, job_title, active, user_id";
 
 export function createSupabaseEmployeeRepository(client: SupabaseClient): EmployeeRepository {
-  function detailColumns(companyId: string, employeeId: string, input: EmployeeInput) {
+  /** Os nomes de campo que a função save_employee lê. */
+  function saveData(input: EmployeeInput) {
     return {
-      company_id: companyId,
-      employee_id: employeeId,
+      name: input.name,
+      job_title: input.jobTitle,
+      active: input.active,
+      user_id: input.userId,
       phone: input.phone,
       contract_type: input.contractType,
       hourly_cost_cents: input.hourlyCostCents,
@@ -26,6 +29,10 @@ export function createSupabaseEmployeeRepository(client: SupabaseClient): Employ
       legal_name: input.legalName,
       tax_id: input.taxId,
       pix_key: input.pixKey,
+      monthly_pay_cents: input.monthlyPayCents,
+      charges_percent: input.chargesPercent,
+      monthly_hours: input.monthlyHours,
+      pay_day: input.payDay,
     };
   }
 
@@ -56,7 +63,7 @@ export function createSupabaseEmployeeRepository(client: SupabaseClient): Employ
     async listDetails(companyId) {
       const { data, error } = await client
         .from("employee_payment_details")
-        .select("employee_id, phone, contract_type, hourly_cost_cents, hourly_pay_cents, legal_name, tax_id, pix_key")
+        .select("employee_id, phone, contract_type, hourly_cost_cents, hourly_pay_cents, legal_name, tax_id, pix_key, monthly_pay_cents, charges_percent, monthly_hours, pay_day")
         .eq("company_id", companyId)
         .is("deleted_at", null);
       if (error) fail(error);
@@ -87,32 +94,28 @@ export function createSupabaseEmployeeRepository(client: SupabaseClient): Employ
         .sort((a, b) => `${a.visit_date}${a.starts_at}`.localeCompare(`${b.visit_date}${b.starts_at}`));
     },
 
-    async insert(companyId, input) {
+    async listLinkableTemplates(companyId) {
       const { data, error } = await client
-        .from("employees")
-        .insert({ company_id: companyId, name: input.name, job_title: input.jobTitle, active: input.active, user_id: input.userId })
-        .select(EMPLOYEE_COLUMNS)
-        .single<Employee>();
+        .from("expense_templates")
+        .select("id, employee_id, description, amount_cents, day_of_month")
+        .eq("company_id", companyId)
+        .eq("team_managed", false)
+        .not("employee_id", "is", null)
+        .is("deleted_at", null)
+        .order("description");
       if (error) fail(error);
-      const { error: detailsError } = await client
-        .from("employee_payment_details")
-        .insert(detailColumns(companyId, data.id, input));
-      if (detailsError) fail(detailsError);
-      return data;
+      return (data ?? []) as LinkableTemplate[];
     },
 
-    async update(companyId, employeeId, input) {
-      const { error } = await client
-        .from("employees")
-        .update({ name: input.name, job_title: input.jobTitle, active: input.active, user_id: input.userId })
-        .eq("company_id", companyId)
-        .eq("id", employeeId)
-        .is("deleted_at", null);
+    async save(companyId, employeeId, input) {
+      const { data, error } = await client.rpc("save_employee", {
+        p_company_id: companyId,
+        p_employee_id: employeeId,
+        p_data: saveData(input),
+        p_link_template_id: input.linkTemplateId,
+      });
       if (error) fail(error);
-      const { error: detailsError } = await client
-        .from("employee_payment_details")
-        .upsert(detailColumns(companyId, employeeId, input));
-      if (detailsError) fail(detailsError);
+      return data as string;
     },
 
     async softDelete(companyId, employeeId) {

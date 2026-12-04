@@ -428,7 +428,7 @@ function TemplateFields({ template, options, defaultStart }: { template?: Expens
         <Field id={`${prefix}-category`} label="Categoria">
           <CategorySelect id={`${prefix}-category`} value={template?.category_id} options={options} />
         </Field>
-        <Field id={`${prefix}-employee`} label="Funcionário" hint="Com funcionário, gera folha.">
+        <Field id={`${prefix}-employee`} label="Funcionário" hint="Com funcionário, gera folha. Salário fixo também pode ser cadastrado direto na Equipe.">
           <EmployeeSelect id={`${prefix}-employee`} value={template?.employee_id} options={options} />
         </Field>
         <Field id={`${prefix}-amount`} label="Valor">

@@ -338,6 +338,13 @@ export interface EmployeePaymentDetails {
   legal_name: string | null;
   tax_id: string | null;
   pix_key: string | null;
+  /** Salário (CLT) ou valor fixo por mês (PJ e autônomo). Com ele, o custo por hora é calculado e a pessoa tem uma recorrência em Gastos. */
+  monthly_pay_cents: number | null;
+  /** Encargos em % do valor mensal, só para o custo por hora. Null quando não informado. */
+  charges_percent: number | null;
+  monthly_hours: number | null;
+  /** Dia do pagamento, de 1 a 28 (existe em todo mês). */
+  pay_day: number | null;
 }
 
 export interface EmployeeListItem extends Employee {
@@ -345,6 +352,19 @@ export interface EmployeeListItem extends Employee {
   details: EmployeePaymentDetails | null;
   next_visit: { visit_date: string; starts_at: string; client_name: string } | null;
   upcoming_count: number;
+  /**
+   * Recorrências feitas à mão em Gastos para esta pessoa, que podem virar a da Equipe (para não lançar o
+   * pagamento em dobro). Vazio para quem não é owner nem admin.
+   */
+  linkable_templates: LinkableTemplate[];
+}
+
+export interface LinkableTemplate {
+  id: string;
+  employee_id: string;
+  description: string;
+  amount_cents: number;
+  day_of_month: number;
 }
 
 export type VisitKind = "assessment" | "execution";

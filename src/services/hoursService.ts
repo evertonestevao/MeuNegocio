@@ -2,7 +2,7 @@ import type { TimeEntryInput } from "@/features/hours/schemas";
 import { AppError } from "@/lib/errors";
 import { payCents, workedMinutes } from "@/lib/hoursCalc";
 import type { ActorContext } from "@/server/actor";
-import type { HoursMonth, HoursPersonSummary } from "@/types/finance";
+import type { HoursEmployee, HoursMonth, HoursPersonSummary } from "@/types/finance";
 import { permissionService } from "./permissionService";
 
 /**
@@ -24,6 +24,11 @@ interface HoursServiceDeps {
   canUseHours(companyId: string): Promise<boolean>;
 }
 
+/** CLT e quem recebe valor fixo por mês são pagos pela recorrência em Gastos: o fechamento das horas não se aplica. */
+export function paysMonthly(employee: Pick<HoursEmployee, "contract_type" | "monthly_pay_cents">): boolean {
+  return employee.contract_type === "clt" || (employee.monthly_pay_cents ?? null) !== null;
+}
+
 /**
  * Resumo por pessoa. Conta como em aberto o que será pago ao fechar: apontamentos não pagos e
  * sugestões não retiradas. Inativo só aparece se tiver horas no mês.
@@ -43,7 +48,7 @@ export function summarizeHours(month: HoursMonth): HoursPersonSummary[] {
         suggestions,
         openMinutes,
         paidMinutes,
-        openPayCents: employee.contract_type === "clt" ? 0 : payCents(openMinutes, employee.hourly_pay_cents),
+        openPayCents: paysMonthly(employee) ? 0 : payCents(openMinutes, employee.hourly_pay_cents),
       };
     })
     .filter((person) => person.active || person.entries.length > 0 || person.suggestions.length > 0)

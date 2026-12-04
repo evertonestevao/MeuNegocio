@@ -20,6 +20,7 @@ import { getClientService } from "@/server/clients";
 import { getHoursService } from "@/server/finance";
 import { getCompanyProfileService } from "@/server/quotes";
 import { getActiveTenant } from "@/server/tenant";
+import { paysMonthly } from "@/services/hoursService";
 import { permissionService } from "@/services/permissionService";
 
 export const metadata: Metadata = { title: "Horas" };
@@ -149,12 +150,16 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                         {person.name} <Badge variant="secondary">{CONTRACT_LABEL[person.contract_type]}</Badge>
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {person.contract_type === "clt" ? "Recebe por recorrência" : `${formatCents(person.hourly_pay_cents)}/h`}
+                        {person.contract_type === "clt"
+                          ? "Recebe por recorrência"
+                          : person.monthly_pay_cents
+                            ? `${formatCents(person.monthly_pay_cents)}/mês`
+                            : `${formatCents(person.hourly_pay_cents)}/h`}
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end tabular-nums">
                       <span className="font-medium">{formatMinutes(person.openMinutes)}</span>
-                      {person.contract_type === "clt" ? null : <span className="text-xs text-muted-foreground">{formatCents(person.openPayCents)}</span>}
+                      {paysMonthly(person) ? null : <span className="text-xs text-muted-foreground">{formatCents(person.openPayCents)}</span>}
                     </span>
                   </Link>
                 </li>
@@ -244,10 +249,14 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                   <div className="flex items-baseline gap-3 text-sm">
                     <span className="text-muted-foreground">Total em aberto</span>
                     <strong className="tabular-nums">{formatMinutes(selected.openMinutes)}</strong>
-                    {selected.contract_type === "clt" ? null : <strong className="tabular-nums">{formatCents(selected.openPayCents)}</strong>}
+                    {paysMonthly(selected) ? null : <strong className="tabular-nums">{formatCents(selected.openPayCents)}</strong>}
                   </div>
                   {selected.contract_type === "clt" ? (
-                    <p className="text-sm text-muted-foreground">Recebe salário. Cadastre o salário em Gastos, nas recorrências.</p>
+                    <p className="text-sm text-muted-foreground">Recebe salário. Informe o salário na Equipe: ele entra em Gastos todo mês.</p>
+                  ) : paysMonthly(selected) ? (
+                    <p className="text-sm text-muted-foreground">
+                      Recebe valor fixo por mês, que entra em Gastos pela recorrência. As horas servem para o custo dos serviços.
+                    </p>
                   ) : selected.openMinutes > 0 ? (
                     <CloseMonthButton
                       employeeId={selected.id}
