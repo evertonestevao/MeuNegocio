@@ -181,6 +181,17 @@ interface AsaasSubscription {
   checkoutSession?: string | null;
 }
 
+/** Cobrança como a lista de /payments devolve (só os campos usados). */
+interface AsaasPaymentRecord {
+  id?: string;
+  status?: string;
+  value?: number;
+  dueDate?: string;
+}
+
+/** Situação de cobrança já paga na lista de /payments (cartão: CONFIRMED; depois RECEIVED). */
+const PAID_STATUSES = new Set(["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"]);
+
 interface AsaasRefund {
   status?: string;
   value?: number;
@@ -288,7 +299,7 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
       if (!subscription) return base;
       const firstChargeIso = dateToIso(event.checkout?.subscription?.nextDueDate ?? subscription.nextDueDate);
       const inTrial = firstChargeIso !== null && Date.parse(firstChargeIso) > Date.now();
-      return {
+      const activation: NormalizedPaymentEvent = {
         ...base,
         type: "subscription.activated",
         externalSubscriptionId: subscription.id,
@@ -299,6 +310,19 @@ export function createAsaasGateway(config: AsaasGatewayConfig): PaymentGateway {
         currentPeriodEnd: firstChargeIso,
         trialEndsAt: inTrial ? firstChargeIso : null,
         gatewayProvider: "asaas",
+      };
+      if (inTrial) return activation;
+      // Cobrança na hora: o Asaas costuma avisar o pagamento (PAYMENT_CONFIRMED) ANTES deste evento,
+      // quando a assinatura ainda não existe no sistema, e aquele aviso é ignorado. Por isso a cobrança
+      // já paga é lida aqui e vale o mesmo que o aviso dela: um mês a partir do vencimento, e a comissão.
+      const payments = await asaasRequest<{ data?: AsaasPaymentRecord[] }>(`/payments?subscription=${subscription.id}&limit=10`, "GET");
+      const paidCharge = (payments.data ?? []).find((charge) => charge.id && charge.dueDate && charge.value && PAID_STATUSES.has(charge.status ?? ""));
+      if (!paidCharge) return activation;
+      return {
+        ...activation,
+        currentPeriodStart: dateToIso(paidCharge.dueDate),
+        currentPeriodEnd: dateToIso(dueDateMonthsAfter(paidCharge.dueDate!, 1)),
+        payment: { externalId: paidCharge.id!, grossAmountCents: toCents(paidCharge.value!) },
       };
     }
 

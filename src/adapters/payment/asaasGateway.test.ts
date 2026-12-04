@@ -327,6 +327,8 @@ describe("handleWebhook", () => {
   it("CHECKOUT_PAID com cobrança hoje (sem teste) entra ativo, sem trialEndsAt", async () => {
     const { gateway } = makeGateway({
       "GET /subscriptions?limit=100&offset=0": () => ({ data: [{ id: "sub_2", checkoutSession: "chk_2", customer: "cus_2" }] }),
+      // Cobrança ainda não paga: o período sai do aviso do pagamento, quando ele chegar.
+      "GET /payments?subscription=sub_2&limit=10": () => ({ data: [{ id: "pay_2", status: "PENDING", value: 39.9, dueDate: "2000-01-01" }] }),
     });
     const event = await gateway.handleWebhook(
       webhook({
@@ -335,6 +337,39 @@ describe("handleWebhook", () => {
       }),
     );
     expect(event).toMatchObject({ type: "subscription.activated", externalSubscriptionId: "sub_2", trialEndsAt: null });
+  });
+
+  it("CHECKOUT_PAID com a cobrança já paga (o aviso do pagamento chegou antes) libera um mês e gera a comissão", async () => {
+    const { gateway } = makeGateway({
+      "GET /subscriptions?limit=100&offset=0": () => ({ data: [{ id: "sub_3", checkoutSession: "chk_3", customer: "cus_3" }] }),
+      "GET /payments?subscription=sub_3&limit=10": () => ({
+        data: [{ id: "pay_3", status: "CONFIRMED", value: 39.9, dueDate: "2026-12-04" }],
+      }),
+    });
+    const event = await gateway.handleWebhook(
+      webhook({
+        event: "CHECKOUT_PAID",
+        checkout: { id: "chk_3", externalReference: "company-1:plan-pro", subscription: { nextDueDate: "2026-12-04T03:00:00+0000" } },
+      }),
+    );
+    expect(event).toMatchObject({
+      type: "subscription.activated",
+      externalSubscriptionId: "sub_3",
+      trialEndsAt: null,
+      currentPeriodStart: "2026-12-04T00:00:00.000Z",
+      currentPeriodEnd: "2027-01-04T00:00:00.000Z",
+      payment: { externalId: "pay_3", grossAmountCents: 3990 },
+    });
+  });
+
+  it("CHECKOUT_PAID em teste não consulta as cobranças", async () => {
+    const { gateway, calls } = makeGateway({
+      "GET /subscriptions?limit=100&offset=0": () => ({ data: [{ id: "sub_4", checkoutSession: "chk_4" }] }),
+    });
+    await gateway.handleWebhook(
+      webhook({ event: "CHECKOUT_PAID", checkout: { id: "chk_4", externalReference: "company-1:plan-pro", subscription: { nextDueDate: "2099-01-01" } } }),
+    );
+    expect(calls.some((call) => call.path.startsWith("/payments"))).toBe(false);
   });
 
   it("CHECKOUT_PAID sem referência ou sem assinatura correspondente é ignorado", async () => {
