@@ -248,7 +248,7 @@ export default async function SchedulePage({
           ) : (
             <div className="flex flex-col divide-y">
               {dayVisits.map((visit) => (
-                <VisitRow key={visit.id} visit={visit} actions={rowActions(visit)} now={now} />
+                <VisitRow key={visit.id} visit={visit} actions={rowActions(visit)} now={now} quoteLink={permissionService.canManageQuotes(active.role)} />
               ))}
             </div>
           )}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, CalendarPlus, Plus, Send, Scale, Wallet } from "lucide-react";
+import { CalendarDays, CalendarPlus, ClipboardList, Plus, Send, Scale, Wallet } from "lucide-react";
 import { BarChartCard } from "@/components/charts/bar-chart-card";
 import { MetricCard } from "@/components/metric-card";
 import { ROLE_LABEL } from "@/config/roles";
@@ -12,7 +12,7 @@ import { QUOTE_STATUS_LABEL, QUOTE_STATUS_VARIANT, formatQuoteNumber } from "@/f
 import { VisitRow } from "@/features/visits/components/visit-row";
 import { isVisitOverdue } from "@/features/visits/schemas";
 import { formatLongDay, formatMonth } from "@/lib/calendar";
-import { addDays, formatDate, greetingFor, timeInTimezone, todayInTimezone } from "@/lib/dates";
+import { addDays, daysBetween, formatDate, greetingFor, timeInTimezone, todayInTimezone } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { getFinanceService, getFirstStepsService } from "@/server/home";
 import { FirstStepsCard } from "@/features/onboarding/components/first-steps-card";
@@ -232,7 +232,7 @@ export default async function DashboardPage() {
             ) : (
               <div className="flex flex-col divide-y">
                 {home.today.map((visit) => (
-                  <VisitRow key={visit.id} visit={visit} now={now} />
+                  <VisitRow key={visit.id} visit={visit} now={now} quoteLink />
                 ))}
               </div>
             )}
@@ -244,7 +244,7 @@ export default async function DashboardPage() {
             ) : (
               <div className="flex flex-col divide-y">
                 {home.tomorrow.map((visit) => (
-                  <VisitRow key={visit.id} visit={visit} />
+                  <VisitRow key={visit.id} visit={visit} quoteLink />
                 ))}
               </div>
             )}
@@ -252,6 +252,45 @@ export default async function DashboardPage() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4">
+          {home.assessmentsWithoutQuote.length > 0 ? (
+            <Card role="region" aria-label="Visitas técnicas sem orçamento">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <ClipboardList className="size-4 text-warning" /> Visitas técnicas sem orçamento
+                </CardTitle>
+                <Badge variant="warning">{home.assessmentsWithoutQuote.length}</Badge>
+              </CardHeader>
+              <CardContent>
+                <ul className="flex flex-col divide-y text-sm">
+                  {home.assessmentsWithoutQuote.slice(0, 5).map((visit) => {
+                    const days = daysBetween(visit.visit_date, today);
+                    return (
+                      <li key={visit.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                        <span className="flex min-w-0 flex-col">
+                          <span className="break-words font-medium">{visit.client_name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            Visita em {formatDate(visit.visit_date).slice(0, 5)} · {days === 0 ? "hoje" : days === 1 ? "há 1 dia" : `há ${days} dias`}
+                          </span>
+                        </span>
+                        <Link
+                          href={`/dashboard/quotes/new?visit=${visit.id}`}
+                          className="shrink-0 whitespace-nowrap text-sm font-medium text-primary hover:underline"
+                        >
+                          Fazer orçamento
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {home.assessmentsWithoutQuote.length > 5 ? (
+                  <Link href="/dashboard/schedule" className="mt-2 block text-sm font-medium text-primary hover:underline">
+                    Mais {home.assessmentsWithoutQuote.length - 5} na agenda
+                  </Link>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2"><Send className="size-4 text-warning" /> Orçamentos em andamento</CardTitle>

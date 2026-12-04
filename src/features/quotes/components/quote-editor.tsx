@@ -40,6 +40,7 @@ export function QuoteEditor({
   aside,
   canSeeCost = false,
   taxRateBps = null,
+  visitId,
 }: {
   quote: Quote | null;
   items: QuoteItem[];
@@ -51,6 +52,8 @@ export function QuoteEditor({
   canSeeCost?: boolean;
   /** Só para quem vê o custo: alíquota do imposto estimado; null sem regime informado. */
   taxRateBps?: number | null;
+  /** Orçamento feito a partir de uma visita técnica: ao criar, a visita fica ligada a ele. */
+  visitId?: string;
 }) {
   const editor = useQuoteEditor({ quote, items, catalog, initial, canSeeCost, taxRateBps });
   const readOnly = quote !== null && quote.status !== "draft";
@@ -81,6 +84,7 @@ export function QuoteEditor({
   function save() {
     const data = new FormData();
     if (quote) data.set("quoteId", quote.id);
+    else if (visitId) data.set("visitId", visitId);
     saving.current = current;
     data.set("payload", current);
     startTransition(() => dispatch(data));

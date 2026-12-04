@@ -20,8 +20,34 @@ export const VISIT_STATUS_BAR = {
   canceled: "bg-muted-foreground/40",
 } as const;
 
-/** Linha de visita, usada na agenda, no cliente e no orçamento. */
-export function VisitRow({ visit, showDate, showClient = true, actions, now }: { visit: VisitListItem; showDate?: boolean; showClient?: boolean; actions?: React.ReactNode; now?: VisitClock }) {
+/**
+ * Visita técnica e o orçamento que sai dela: "Fazer orçamento" (já ligado à visita) enquanto não há
+ * um, "Ver orçamento" depois. Visita cancelada não vira orçamento.
+ */
+export function visitQuoteLink(visit: Pick<VisitListItem, "id" | "kind" | "status" | "quote_id">): { href: string; label: string } | null {
+  if (visit.kind !== "assessment") return null;
+  if (visit.quote_id) return { href: `/dashboard/quotes/${visit.quote_id}`, label: "Ver orçamento" };
+  if (visit.status === "canceled") return null;
+  return { href: `/dashboard/quotes/new?visit=${visit.id}`, label: "Fazer orçamento" };
+}
+
+/** Linha de visita, usada na agenda, no cliente e no orçamento. `quoteLink`: quem faz orçamento vê o atalho. */
+export function VisitRow({
+  visit,
+  showDate,
+  showClient = true,
+  actions,
+  now,
+  quoteLink = false,
+}: {
+  visit: VisitListItem;
+  showDate?: boolean;
+  showClient?: boolean;
+  actions?: React.ReactNode;
+  now?: VisitClock;
+  quoteLink?: boolean;
+}) {
+  const toQuote = quoteLink ? visitQuoteLink(visit) : null;
   const canceled = visit.status === "canceled";
   const overdue = now ? isVisitOverdue(visit, now) : false;
   const start = visit.starts_at.slice(0, 5);
@@ -52,6 +78,11 @@ export function VisitRow({ visit, showDate, showClient = true, actions, now }: {
           {visit.status === "in_progress" || visit.status === "completed" ? (
             <Link href={`/dashboard/work-orders/${visit.id}`} className="px-1 text-sm font-medium text-primary hover:underline">
               Ordem de serviço
+            </Link>
+          ) : null}
+          {toQuote ? (
+            <Link href={toQuote.href} className="px-1 text-sm font-medium text-primary hover:underline">
+              {toQuote.label}
             </Link>
           ) : null}
           {actions ? <div className="ml-auto flex items-center">{actions}</div> : null}

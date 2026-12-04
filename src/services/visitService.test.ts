@@ -3,7 +3,7 @@ import type { VisitInput } from "@/features/visits/schemas";
 import { visitSchema } from "@/features/visits/schemas";
 import type { ActorContext } from "@/server/actor";
 import type { VisitBusySlot, VisitListItem } from "@/types/database";
-import { createVisitService, findConflicts, type VisitRepository } from "./visitService";
+import { assessmentsWithoutQuote, createVisitService, findConflicts, type VisitRepository } from "./visitService";
 
 const OWNER: ActorContext = { companyId: "co", role: "owner" };
 const MEMBER: ActorContext = { companyId: "co", role: "member" };
@@ -25,6 +25,7 @@ function makeRepo() {
     listQuotePicker: vi.fn(async () => []),
     save: vi.fn(async () => "v9"),
     softDelete: vi.fn(async () => undefined),
+    linkQuote: vi.fn(async () => undefined),
   } satisfies VisitRepository;
 }
 
@@ -100,5 +101,40 @@ describe("validação da visita", () => {
     expect(visitSchema.safeParse({ ...VALID, visitDate: "" }).success).toBe(false);
     expect(visitSchema.safeParse({ ...VALID, employeeIds: [] }).success).toBe(false);
     expect(visitSchema.safeParse({ ...VALID, endsAt: "08:00" }).success).toBe(false);
+  });
+});
+
+describe("visita técnica e orçamento", () => {
+  const visit = (overrides: Partial<VisitListItem>): VisitListItem =>
+    ({
+      id: "v", company_id: "co", client_id: "c", location_id: "l", quote_id: null, kind: "assessment", visit_date: "2026-11-02",
+      starts_at: "08:00:00", ends_at: "09:00:00", status: "completed", notes: null, client_name: "Hotel", location_name: "Sede", employees: [],
+      ...overrides,
+    }) as VisitListItem;
+
+  it("só a visita técnica concluída e sem orçamento fica pendente, da mais antiga para a mais nova", () => {
+    const rows = assessmentsWithoutQuote([
+      visit({ id: "nova", visit_date: "2026-11-05" }),
+      visit({ id: "antiga", visit_date: "2026-11-01" }),
+      visit({ id: "com-orcamento", quote_id: "q" }),
+      visit({ id: "agendada", status: "scheduled" }),
+      visit({ id: "execucao", kind: "execution" }),
+    ]);
+    expect(rows.map((row) => row.id)).toEqual(["antiga", "nova"]);
+  });
+
+  it("técnico não liga visita a orçamento; o escritório liga pelo banco", async () => {
+    const repo = makeRepo();
+    const service = createVisitService(repo);
+    await expect(service.linkQuote(TECHNICIAN, "v", "q")).rejects.toMatchObject({ code: "forbidden" });
+    await service.linkQuote(MEMBER, "v", "q");
+    expect(repo.linkQuote).toHaveBeenCalledWith("co", "v", "q");
+  });
+
+  it("busca uma visita pelo id", async () => {
+    const repo = makeRepo();
+    repo.list.mockResolvedValue([visit({ id: "v1" })]);
+    expect((await createVisitService(repo).get(OWNER, "v1"))?.id).toBe("v1");
+    expect(repo.list).toHaveBeenCalledWith("co", { id: "v1" });
   });
 });

@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-04 (recorrência com "Como paga": débito automático ou marcar quando pagar; pagamento mensal da Equipe lançado na hora; calendário de Gastos sempre visível)
+**Última atualização:** 2026-12-04 (da visita técnica ao orçamento: "Fazer orçamento", linha "Do começo ao fim" e visitas técnicas sem orçamento no Início)
 
 ## Sumário
 
@@ -297,7 +297,7 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 
 ## 11. Início e navegação
 
-- **Início** (`/dashboard`): cartões de visitas de hoje e em negociação; visitas de hoje e amanhã; orçamentos aguardando resposta e aprovados por fechar. 
+- **Início** (`/dashboard`): cartões de visitas de hoje e em negociação; visitas de hoje e amanhã (a visita técnica com o atalho "Fazer orçamento" ou "Ver orçamento"); orçamentos aguardando resposta e aprovados por fechar. **Visitas técnicas sem orçamento:** cartão que só aparece quando há alguma visita técnica concluída nos últimos 60 dias sem orçamento ligado, da mais antiga para a mais nova, com o cliente, a data, há quantos dias e "Fazer orçamento" (até 5; o resto pela agenda). 
 - **Primeiros passos** (Início, só proprietário e administrador): enquanto falta algo, um cartão mostra quanto já foi feito e leva a cada passo: enviar o logo, cadastrar serviços no catálogo, trazer os clientes e montar o primeiro orçamento. Some assim que o primeiro orçamento é feito — o objetivo do cartão —, mesmo que o logo ou os clientes não tenham sido preenchidos, ou com "Não mostrar mais", que fica guardado na empresa (some em qualquer aparelho, não só no navegador). Owner e admin também veem o caixa do mês (recebido − gastos), a pagar em 7 dias, o que vence hoje e um aviso de recebimentos atrasados e dos que vencem em 7 dias, com link para Contas a receber. Member não vê saldo nem gastos, e o técnico entra direto em Minhas visitas. Gráficos: agenda dos próximos 7 dias por tipo de visita (todos do escritório) e faturado, recebido e gastos dos últimos 6 meses (owner e admin).
 - **A pagar em 7 dias:** soma as contas a pagar que vencem no prazo (parcelas dos gastos ainda não pagas), as recorrências já geradas com data no prazo e, no fim do mês, as do mês seguinte, ainda antes de virarem lançamento. O que já foi pago e o atrasado ficam de fora. "A pagar hoje" lista as que vencem hoje e leva a Gastos › A pagar. A previsão não entra no saldo nem em "A pagar hoje".
 - **Caixa do mês (Início):** recebido − pago no mês, com "Recebeu X · pagou Y".
@@ -464,6 +464,10 @@ Telas em `/dashboard/quotes`. O técnico não acessa.
 
 **Cliente abriu o link** (tabela `quote_views`, migration `20261107100000`): ao abrir o link de um orçamento que não é rascunho, o servidor grava a primeira e a última abertura e quantas vezes abriu, contando de novo só depois de 30 minutos (recarregar não soma). Não contam a própria empresa conferindo o link logada ("Ver como o cliente") nem robôs que montam a prévia quando o link é colado no WhatsApp ou em redes sociais. A página do orçamento diz "Visto pelo cliente em 07/11/2026 às 14:32" (e quantas vezes abriu) ou, enviado e nunca aberto, "O cliente ainda não abriu o link." Owner, admin e member veem; só o servidor grava (função `record_quote_view`, só com service_role). Falha ao gravar não impede o cliente de ver o orçamento. Isolamento testado em `supabase/tests/rls_test.sql`.
 
+**Da visita técnica ao orçamento:** "Fazer orçamento" aparece na visita técnica (Agenda, ficha do cliente, Início e, para o escritório, no topo da ordem de serviço) enquanto ela não tem orçamento; depois vira "Ver orçamento". Abre o orçamento novo (`/dashboard/quotes/new?visit=…`) com cliente e local da visita e o cartão **"Da visita técnica"**: data, local, equipe, observações, relatório do técnico, checklist feito e fotos da ordem de serviço, com "Abrir ordem de serviço". Ao salvar, a visita fica ligada ao orçamento (função `link_visit_quote`, migration `20261204140000`: só o escritório, só orçamento do mesmo cliente e da mesma empresa, só visita ainda sem orçamento; se a ligação falhar, o orçamento fica salvo assim mesmo). Visita que já tem orçamento abre o orçamento dela. Visita cancelada não oferece o atalho. Testes: `supabase/tests/visit_quote_link_test.sql`, `src/services/visitService.test.ts`.
+
+**Do começo ao fim** (na página do orçamento, owner, admin e member): a história do serviço numa linha, com uma marca por etapa (feito, agora, depois, sem registro ou parou aqui): **Visita técnica** (a feita, com data e equipe, levando à ordem de serviço; ou agendada; ou "Nenhuma ligada a este orçamento"), **Orçamento** (enviado em, ou criado e ainda não enviado), **Aprovação** (em que dia e por quem: o nome dado no link ou quem autorizou; ou aguardando o cliente; ou recusado, cancelado ou vencido, quando o caminho para), **Execução** (visitas de execução feitas e a próxima), **Faturamento** (valor e data, ou "Falta concluir e faturar") e, para owner e admin, **Recebimento** (quanto já entrou do faturado). Visita cancelada não conta. Calculado em `src/features/quotes/journey.ts` (testes em `journey.test.ts`).
+
 **Histórico** (na página do orçamento, owner, admin e member): tudo o que aconteceu com ele, do mais novo ao mais antigo, com data e hora no fuso da empresa e quem fez: a pessoa do escritório, o cliente pelo link ("Pelo cliente, no link", com o nome que ele informou) ou o sistema (vencimento automático da validade). Aprovação, recusa e cancelamento registrados pelo escritório mostram quem pediu e a observação ou motivo. Vem da auditoria, pela função `quote_history`, que só o escritório da própria empresa chama (migration `20261107130000`, testada em `supabase/tests/rls_test.sql`).
 
 **Cálculo:** preço fechado = quantidade × preço; por hora = horas × pessoas (mínimo 1) × valor por hora. Arredonda só no fim de cada linha. Total = subtotal − desconto, nunca negativo. O banco recalcula ao salvar. Valores em centavos.
@@ -536,6 +540,7 @@ Tela em `/dashboard/schedule`, com visões de mês e semana, filtros por pessoa 
 | **Ver e agendar** | Owner, admin, member | Tipo (visita técnica ou execução), cliente, local, data, início, fim, situação, orçamento opcional, equipe e observações. |
 | **Excluir** | Owner, admin | Soft delete. A exclusão libera o horário da equipe. |
 | **Agendar a partir de outra tela** | Owner, admin, member | "Agendar visita" no cliente e "Agendar execução" no orçamento aprovado ou fechado já preenchem os dados. |
+| **Fazer orçamento da visita técnica** | Owner, admin, member | Na visita técnica sem orçamento, "Fazer orçamento" abre o orçamento novo já ligado a ela; com orçamento, "Ver orçamento" (ver Orçamentos). |
 
 Regras:
 

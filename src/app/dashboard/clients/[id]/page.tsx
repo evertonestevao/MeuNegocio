@@ -182,7 +182,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           ) : (
             <div className="flex flex-col divide-y">
               {visits.map((visit) => (
-                <VisitRow key={visit.id} visit={visit} showDate showClient={false} />
+                <VisitRow key={visit.id} visit={visit} showDate showClient={false} quoteLink={permissionService.canManageQuotes(active.role)} />
               ))}
             </div>
           )}

@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { visitQuoteLink } from "@/features/visits/components/visit-row";
 import { WorkOrderSheet } from "@/features/work-orders/components/work-order-sheet";
 import { getCompanyProfileService } from "@/server/quotes";
 import { getActiveTenant } from "@/server/tenant";
 import { companyLogoUrl } from "@/server/companyLogo";
 import { getWorkOrderService } from "@/server/workOrders";
+import { getVisitService } from "@/server/schedule";
+import { permissionService } from "@/services/permissionService";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -22,11 +26,15 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ visi
   const sheet = await service.getSheet(actor, visitId);
   if (!sheet) notFound();
 
-  const [profile, files, planAllows] = await Promise.all([
+  // Visita técnica vista pelo escritório: atalho para o orçamento que sai dela.
+  const canQuote = sheet.kind === "assessment" && permissionService.canManageQuotes(active.role);
+  const [profile, files, planAllows, visit] = await Promise.all([
     (await getCompanyProfileService()).getForDocument(active.id),
     service.signFiles(sheet),
     service.canUse(actor),
+    canQuote ? (await getVisitService()).get(actor, visitId) : Promise.resolve(null),
   ]);
+  const toQuote = visit ? visitQuoteLink(visit) : null;
   const nowTime = new Intl.DateTimeFormat("en-GB", {
     timeZone: profile.timezone,
     hour: "2-digit",
@@ -41,6 +49,11 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ visi
       >
         <ChevronLeft className="size-4" /> {active.role === "technician" ? "Minhas visitas" : "Agenda"}
       </Link>
+      {toQuote ? (
+        <Button render={<Link href={toQuote.href} />} nativeButton={false} variant={visit?.quote_id ? "outline" : "default"} className="w-fit">
+          <FileText className="size-4" /> {toQuote.label}
+        </Button>
+      ) : null}
       <WorkOrderSheet
         key={sheet.work_order?.status ?? "none"}
         sheet={sheet}

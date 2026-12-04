@@ -179,6 +179,25 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [...MANAGERS],
   },
   {
+    slug: "orcamento-da-visita",
+    title: "Como fazer o orçamento a partir da visita técnica",
+    category: "orcamentos",
+    summary: "Monte o orçamento já ligado à visita, com as fotos e o relatório do técnico ao lado.",
+    steps: [
+      "Depois da visita técnica, toque em Fazer orçamento: na Agenda, no cliente, no Início ou na ordem de serviço.",
+      "O orçamento abre com o cliente e o local da visita. Acima dele, o cartão Da visita técnica mostra observações, relatório, checklist e fotos.",
+      "Monte os itens e toque em Salvar. A visita fica ligada ao orçamento.",
+      "Na página do orçamento, Do começo ao fim mostra a visita, o envio, a aprovação, a execução e o faturamento.",
+    ],
+    tips: [
+      "No Início, Visitas técnicas sem orçamento lembra quem foi visitado e ainda não recebeu proposta.",
+      "Depois de ligada, a visita mostra Ver orçamento no lugar de Fazer orçamento.",
+    ],
+    keywords: ["visita técnica", "orçamento", "proposta", "fotos", "ordem de serviço", "linha do tempo", "começo ao fim"],
+    screens: [],
+    roles: [...OFFICE],
+  },
+  {
     slug: "gastos-recorrentes",
     title: "Como cadastrar gastos fixos todo mês (aluguel, salário)",
     category: "dinheiro",

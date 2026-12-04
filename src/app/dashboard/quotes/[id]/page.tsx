@@ -11,6 +11,8 @@ import { QuoteActions } from "@/features/quotes/components/quote-actions";
 import { QuoteEditor } from "@/features/quotes/components/quote-editor";
 import { QUOTE_STATUS_VARIANT, QUOTE_STATUS_LABEL, formatQuoteNumber, quoteViewText } from "@/features/quotes/status";
 import { QuoteHistory } from "@/features/quotes/components/quote-history";
+import { ServiceJourney } from "@/features/quotes/components/service-journey";
+import { buildServiceJourney } from "@/features/quotes/journey";
 import { ReceivableList } from "@/features/receivables/components/receivable-list";
 import { ServiceCostSection } from "@/features/service-costs/components/service-cost-section";
 import { VisitRow } from "@/features/visits/components/visit-row";
@@ -106,6 +108,17 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     quote.canceled_at ? `cancelado em ${formatTimestamp(quote.canceled_at, profile.timezone)}` : null,
   ].filter(Boolean);
   const viewText = quoteViewText(quote.status, view, profile.timezone);
+  // Quem aprovou: o nome dado no link, ou quem autorizou quando o escritório registrou.
+  const officeApproval = history.findLast((entry) => entry.action === "quote.approve");
+  const journey = buildServiceJourney({
+    quote,
+    visits,
+    approvedBy: approvalResponse?.name ?? officeApproval?.metadata.requested_by?.trim() ?? null,
+    revenue,
+    receivedCents: receivables ? receivables.reduce((sum, item) => sum + (item.received_cents ?? 0), 0) : permissionService.canManageFinance(active.role) ? 0 : null,
+    today,
+    timezone: profile.timezone,
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -124,6 +137,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             {viewText}
           </p>
         ) : null}
+        <ServiceJourney steps={journey} />
         {quote.status === "draft" ? null : (
           <p className="rounded-lg bg-muted px-3 py-2 text-sm">
             Este orçamento está {QUOTE_STATUS_LABEL[quote.status].toLowerCase()} e não pode mais ser editado. Use “Duplicar”

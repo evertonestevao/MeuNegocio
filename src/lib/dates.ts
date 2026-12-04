@@ -21,6 +21,11 @@ export function addDays(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** Dias de `from` até `to` (datas AAAA-MM-DD); negativo se `to` vem antes. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
 export function formatTimestamp(timestamp: string | null | undefined, timezone = "America/Sao_Paulo"): string {
   if (!timestamp) return "—";
   return new Date(timestamp).toLocaleDateString("pt-BR", { timeZone: timezone });

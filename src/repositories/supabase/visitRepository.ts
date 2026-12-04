@@ -13,7 +13,7 @@ function fail(error: { code?: string; message?: string } | null): never {
 /** Leitura com RLS; toda escrita passa pelas funções do banco. */
 export function createSupabaseVisitRepository(client: SupabaseClient): VisitRepository {
   return {
-    async list(companyId, { from, to, clientId, quoteId, kind }) {
+    async list(companyId, { id, from, to, clientId, quoteId, kind }) {
       let query = client
         .from("visits")
         .select(
@@ -21,6 +21,7 @@ export function createSupabaseVisitRepository(client: SupabaseClient): VisitRepo
         )
         .eq("company_id", companyId)
         .is("deleted_at", null);
+      if (id) query = query.eq("id", id);
       if (from) query = query.gte("visit_date", from);
       if (to) query = query.lte("visit_date", to);
       if (clientId) query = query.eq("client_id", clientId);
@@ -99,6 +100,11 @@ export function createSupabaseVisitRepository(client: SupabaseClient): VisitRepo
 
     async softDelete(companyId, visitId) {
       const { error } = await client.rpc("delete_visit", { p_company_id: companyId, p_visit_id: visitId });
+      if (error) fail(error);
+    },
+
+    async linkQuote(companyId, visitId, quoteId) {
+      const { error } = await client.rpc("link_visit_quote", { p_company_id: companyId, p_visit_id: visitId, p_quote_id: quoteId });
       if (error) fail(error);
     },
   };

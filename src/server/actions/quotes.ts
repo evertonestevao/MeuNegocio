@@ -16,6 +16,7 @@ import { recordAudit } from "@/server/audit";
 import { getPublicQuoteService, getQuoteNotificationService, getQuoteService } from "@/server/quotes";
 import { reportError } from "@/adapters/errorReporting";
 import { getServiceCostService } from "@/server/serviceCosts";
+import { getVisitService } from "@/server/schedule";
 import { createRateLimiter } from "@/server/rateLimit";
 import { getSupabaseAdminClient } from "@/server/supabase-admin";
 import { createAuditService } from "@/services/auditService";
@@ -59,6 +60,18 @@ export async function saveQuoteAction(
     refresh(quoteId);
     if (existingId) return { success: "Orçamento salvo" };
     createdId = quoteId;
+    // Feito a partir de uma visita técnica: a visita passa a apontar para ele. O orçamento já existe;
+    // se a ligação falhar (visita já ligada, outro cliente), ele segue salvo, só sem a visita.
+    const visitId = z.uuid().safeParse(formData.get("visitId"));
+    if (visitId.success) {
+      try {
+        await (await getVisitService()).linkQuote(actor, visitId.data, quoteId);
+        revalidatePath("/dashboard/schedule");
+        revalidatePath("/dashboard");
+      } catch (err) {
+        console.error("[quotes] visita técnica não ligada ao orçamento novo:", err instanceof Error ? err.message : err);
+      }
+    }
   } catch (err) {
     return handleError(err);
   }

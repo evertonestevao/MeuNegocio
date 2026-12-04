@@ -29,7 +29,7 @@ export const hero = {
  * Pasta das telas da página inicial. Suba a versão a cada nova captura (ver CLAUDE.md): o caminho
  * novo impede que o navegador mostre a imagem antiga do cache.
  */
-export const LANDING_SCREENS = "/landing/v24";
+export const LANDING_SCREENS = "/landing/v25";
 
 /** Telas em destaque. As imagens são capturas reais do sistema, com dados fictícios. */
 export const showcases: {
@@ -153,11 +153,11 @@ export const pains = [
 ];
 
 export const journey = [
-  { title: "Orçamento", description: "Monte com materiais e horas, envie em PDF com o seu logo ou pelo WhatsApp." },
+  { title: "Orçamento", description: "Da visita técnica, com as fotos do técnico ao lado. Monte com materiais e horas e envie em PDF com o seu logo ou pelo WhatsApp." },
   { title: "Aprovação", description: "O cliente abre o link, sem criar conta, e aprova com assinatura ou recusa." },
   { title: "Agenda", description: "Escale a equipe. Quem já tem visita no horário é bloqueado." },
   { title: "Execução", description: "No celular, o técnico faz o checklist, fotografa e colhe a assinatura." },
-  { title: "Resultado", description: "Lance os gastos do serviço, conclua e veja quanto sobrou nele e no mês." },
+  { title: "Resultado", description: "Lance os gastos do serviço, conclua e veja quanto sobrou nele e no mês. Cada serviço mostra a história inteira, da visita ao dinheiro recebido." },
 ];
 
 export const benefits: { icon: LucideIcon; title: string; description: string }[] = [

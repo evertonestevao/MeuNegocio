@@ -8,6 +8,7 @@ import type { QuoteListItem, VisitListItem } from "@/types/database";
 import type { Expense, ExpenseTemplate, PayableItem, Receivable, RevenueListItem } from "@/types/finance";
 import { totalsByCategory } from "./expenseService";
 import { permissionService } from "./permissionService";
+import { assessmentsWithoutQuote } from "./visitService";
 
 /**
  * Financeiro e tela de início. Faturado é o que foi vendido (orçamentos fechados, na competência);
@@ -337,6 +338,9 @@ export function buildHomeFinance(input: {
   };
 }
 
+/** Por quantos dias o Início lembra da visita técnica que não virou orçamento. */
+export const ASSESSMENT_FOLLOW_UP_DAYS = 60;
+
 export function createFinanceService(readers: FinanceReaders) {
   return {
     async getOverview(actor: ActorContext, month: string, today: string): Promise<FinanceOverview> {
@@ -374,9 +378,11 @@ export function createFinanceService(readers: FinanceReaders) {
         throw new AppError("forbidden", "Sem permissão para acessar o início");
       }
       const tomorrow = addDays(today, 1);
-      const [visits, openQuotes] = await Promise.all([
+      const [visits, openQuotes, recentVisits] = await Promise.all([
         readers.listVisits(actor.companyId, today, addDays(today, 6)),
         readers.listOpenQuotes(actor.companyId),
+        // Visitas técnicas dos últimos dias que ainda não viraram orçamento: o cliente que esfria.
+        readers.listVisits(actor.companyId, addDays(today, -ASSESSMENT_FOLLOW_UP_DAYS), today),
       ]);
       const active = visits.filter((visit) => visit.status !== "canceled");
 
@@ -420,6 +426,7 @@ export function createFinanceService(readers: FinanceReaders) {
         awaitingReply: openQuotes.filter((quote) => quote.status === "sent"),
         awaitingClose: openQuotes.filter((quote) => quote.status === "approved"),
         forecast: buildForecast(openQuotes),
+        assessmentsWithoutQuote: assessmentsWithoutQuote(recentVisits),
         finance,
       };
     },

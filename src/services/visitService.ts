@@ -11,11 +11,23 @@ import { permissionService } from "./permissionService";
  */
 
 export interface VisitRepository {
-  list(companyId: string, params: { from?: string; to?: string; clientId?: string; quoteId?: string; kind?: VisitKind }): Promise<VisitListItem[]>;
+  list(companyId: string, params: { id?: string; from?: string; to?: string; clientId?: string; quoteId?: string; kind?: VisitKind }): Promise<VisitListItem[]>;
   listBusySlots(companyId: string, date: string): Promise<VisitBusySlot[]>;
   listQuotePicker(companyId: string): Promise<QuotePickerOption[]>;
   save(companyId: string, visitId: string | null, input: VisitInput): Promise<string>;
   softDelete(companyId: string, visitId: string): Promise<void>;
+  /** Liga a visita (ainda sem orçamento) a um orçamento do mesmo cliente. */
+  linkQuote(companyId: string, visitId: string, quoteId: string): Promise<void>;
+}
+
+/**
+ * Visitas técnicas já feitas que ainda não viraram orçamento: o cliente que esfria. Só as concluídas,
+ * sem orçamento ligado, da mais antiga para a mais nova.
+ */
+export function assessmentsWithoutQuote(visits: VisitListItem[]): VisitListItem[] {
+  return visits
+    .filter((visit) => visit.kind === "assessment" && visit.status === "completed" && !visit.quote_id)
+    .toSorted((a, b) => `${a.visit_date}${a.starts_at}`.localeCompare(`${b.visit_date}${b.starts_at}`));
 }
 
 export interface VisitConflict {
@@ -58,6 +70,19 @@ export function createVisitService(repo: VisitRepository) {
       const { employeeId, ...filters } = params;
       const visits = await repo.list(actor.companyId, filters);
       return employeeId ? visits.filter((visit) => visit.employees.some((person) => person.id === employeeId)) : visits;
+    },
+
+    /** Uma visita da empresa; null se não existe ou é de outra empresa. */
+    async get(actor: ActorContext, visitId: string): Promise<VisitListItem | null> {
+      requireManage(actor);
+      const [visit] = await repo.list(actor.companyId, { id: visitId });
+      return visit ?? null;
+    },
+
+    /** Visita técnica que virou orçamento: o banco confere empresa, cliente e que ela ainda não tinha um. */
+    async linkQuote(actor: ActorContext, visitId: string, quoteId: string): Promise<void> {
+      requireManage(actor);
+      await repo.linkQuote(actor.companyId, visitId, quoteId);
     },
 
     async listConflicts(actor: ActorContext, candidate: { visitId: string | null; visitDate: string; startsAt: string; endsAt: string }) {
