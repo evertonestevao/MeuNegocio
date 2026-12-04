@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-04 (salário ou valor fixo por mês na Equipe, com custo por hora calculado e recorrência em Gastos mantida pela Equipe)
+**Última atualização:** 2026-12-04 (pagamento mensal da Equipe lançado na hora e acompanhado no mês; calendário de Gastos sempre visível)
 
 ## Sumário
 
@@ -519,7 +519,7 @@ Tela em `/dashboard/team`. O técnico não acessa.
 |---|---|---|
 | **Ver a lista** | Owner, admin, member | Member vê só nome, função, situação e próximas visitas. |
 | **Cadastrar e editar** | Owner, admin | Nome, função, telefone, contrato (CLT, PJ ou autônomo), razão social, CPF ou CNPJ, Pix e ativo. **Como recebe:** CLT recebe por mês; PJ e autônomo escolhem **Por hora** (valor pago por hora, pago no fechamento das horas, e custo por hora opcional) ou **Valor fixo por mês**. |
-| **Pagamento mensal** (salário do CLT ou valor fixo do PJ e autônomo) | Owner, admin | Valor mensal, **dia do pagamento** (1 a 28), **encargos (%)** opcionais (0 a 200, vazio conta 0; a dica pede para confirmar com o contador) e **horas por mês** (220 por padrão). O **custo por hora é calculado**: valor × (1 + encargos) ÷ horas, mostrado na tela antes de salvar, e é o que entra na mão de obra dos serviços. Ao salvar, a pessoa ganha uma **recorrência em Gastos** com o valor mensal (sem os encargos; guias de FGTS e INSS se lançam à parte), na categoria Funcionários (CLT) ou Prestadores (PJ e autônomo), começando no próximo dia de pagamento a partir de hoje. Essa recorrência é **da Equipe**: em Gastos aparece com "Da Equipe" e "Alterar na Equipe", não é editada nem excluída lá, e não se cria outra à mão para a mesma pessoa. Mudar valor, dia ou nome na Equipe muda a recorrência dos próximos meses (o que já foi lançado não muda); desativar a pessoa, apagar o valor mensal ou passar para "Por hora" para a recorrência. Se a pessoa já tinha uma recorrência feita à mão em Gastos, o formulário oferece usá-la (já escolhida quando é uma só), para não lançar em dobro. CLT sem salário informado continua com o custo por hora digitado à mão. Com valor mensal não há valor pago por hora (o banco recusa os dois juntos: pagaria em dobro). Pessoa, pagamento e recorrência são gravados juntos pela função `save_employee`. |
+| **Pagamento mensal** (salário do CLT ou valor fixo do PJ e autônomo) | Owner, admin | Valor mensal, **dia do pagamento** (1 a 28), **encargos (%)** opcionais (0 a 200, vazio conta 0; a dica pede para confirmar com o contador) e **horas por mês** (220 por padrão). O **custo por hora é calculado**: valor × (1 + encargos) ÷ horas, mostrado na tela antes de salvar, e é o que entra na mão de obra dos serviços. Ao salvar, a pessoa ganha uma **recorrência em Gastos** com o valor mensal (sem os encargos; guias de FGTS e INSS se lançam à parte), na categoria Funcionários (CLT) ou Prestadores (PJ e autônomo), começando no próximo dia de pagamento a partir de hoje. **O lançamento do mês atual sai na hora**, ao salvar (sem esperar o job da madrugada): aparece em Gastos e no Financeiro. Essa recorrência é **da Equipe**: em Gastos aparece com "Da Equipe" e "Alterar na Equipe", não é editada nem excluída lá, e não se cria outra à mão para a mesma pessoa. Mudar valor, dia ou nome na Equipe muda a recorrência e também o lançamento do mês atual que **ainda não venceu**; o que já venceu não muda. Desativar a pessoa, apagar o valor mensal ou passar para "Por hora" para a recorrência e tira o lançamento do mês que ainda não venceu. Lançamento excluído à mão não volta. Se a pessoa já tinha uma recorrência feita à mão em Gastos, o formulário oferece usá-la (já escolhida quando é uma só), para não lançar em dobro. CLT sem salário informado continua com o custo por hora digitado à mão. Com valor mensal não há valor pago por hora (o banco recusa os dois juntos: pagaria em dobro). Pessoa, pagamento e recorrência são gravados juntos pela função `save_employee`. |
 | **Vincular usuário** | Owner, admin | Opcional: nem toda pessoa tem login. O usuário precisa ser membro da empresa, e cada usuário se vincula a uma pessoa só. O vínculo é o que dá ao técnico acesso às próprias visitas. |
 | **Excluir** | Owner, admin | Soft delete. Quem aparece em visita, gasto ou hora não é excluído, só desativado. |
 
@@ -599,7 +599,7 @@ Código: `src/services/hoursService.ts`, `src/lib/hoursCalc.ts`, `src/server/act
 
 ## 23. Gastos
 
-Tela em `/dashboard/expenses`, só para owner e admin, com Lançamentos (calendário ou lista), A pagar, Recorrentes, Categorias, Fornecedores e Cartões.
+Tela em `/dashboard/expenses`, só para owner e admin, com Lançamentos (calendário, que aparece mesmo no mês sem gasto, ou lista), A pagar, Recorrentes, Categorias, Fornecedores e Cartões.
 
 | Função | Regras |
 |---|---|

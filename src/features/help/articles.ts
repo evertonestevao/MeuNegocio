@@ -303,7 +303,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Toque em Salvar. A recorrência aparece em Gastos, na aba Recorrentes, com a marca Da Equipe.",
     ],
     tips: [
-      "Para mudar o valor ou o dia, altere na Equipe. O que já foi lançado em Gastos não muda.",
+      "O pagamento do mês já aparece em Gastos ao salvar. Para mudar o valor ou o dia, altere na Equipe: o do mês muda se ainda não venceu.",
       "Desativar a pessoa para a recorrência. Encargos pagos em guia (FGTS, INSS) você lança à parte em Gastos.",
       "Se a pessoa já tinha o pagamento cadastrado à mão em Gastos, escolha usar o que existe, para não lançar em dobro.",
     ],

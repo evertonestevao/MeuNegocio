@@ -247,7 +247,8 @@ export default async function ExpensesPage({
             )}
           </div>
 
-          {expenses.length === 0 ? (
+          {/* O calendário aparece mesmo sem gasto no mês: é onde se escolhe o dia. */}
+          {view === "list" && expenses.length === 0 ? (
             <EmptyState icon={Wallet} title="Nenhum gasto neste mês" description="Lance um gasto ou cadastre recorrências para gerar os fixos automaticamente." />
           ) : view === "list" ? (
             <Card>

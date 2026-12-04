@@ -60,6 +60,15 @@ begin
     raise exception 'FALHA folha: categoria da CLT não é a de funcionários';
   end if;
 
+  -- O lançamento do mês sai na hora (dia 28 ainda não chegou, salvo nos dias 29 a 31).
+  if extract(day from current_date) <= 10 then
+    select count(*) into n from public.expenses e
+    join public.expense_installments i on i.expense_id = e.id and i.deleted_at is null
+    where e.template_id = v_tpl.id and e.deleted_at is null and e.amount_cents = 220000 and i.amount_cents = 220000
+      and e.expense_date = date_trunc('month', current_date)::date + 27;
+    if n <> 1 then raise exception 'FALHA folha: salário do mês não lançado na hora'; end if;
+  end if;
+
   -- Mudou o salário: a mesma recorrência muda, sem criar outra.
   perform public.save_employee(v_co, v_id, jsonb_build_object(
     'name', 'Ana Souza', 'active', true, 'contract_type', 'clt', 'monthly_pay_cents', 250000, 'pay_day', 10));
@@ -72,11 +81,26 @@ begin
   if (select monthly_hours from public.employee_payment_details where employee_id = v_id) <> 220 then
     raise exception 'FALHA folha: horas por mês não assumiu 220';
   end if;
+  -- O lançamento do mês, que ainda não venceu, acompanha o valor, o dia e o nome.
+  if extract(day from current_date) <= 10 then
+    select count(*) into n from public.expenses e
+    join public.expense_installments i on i.expense_id = e.id and i.deleted_at is null
+    where e.template_id = v_tpl.id and e.deleted_at is null and e.amount_cents = 250000 and i.amount_cents = 250000
+      and e.expense_date = date_trunc('month', current_date)::date + 9 and i.due_date = e.expense_date
+      and e.description = 'Salário — Ana Souza';
+    if n <> 1 then raise exception 'FALHA folha: lançamento do mês não acompanhou o salário'; end if;
+  end if;
 
   -- Desativou a pessoa: a recorrência para.
   perform public.save_employee(v_co, v_id, jsonb_build_object(
     'name', 'Ana Souza', 'active', false, 'contract_type', 'clt', 'monthly_pay_cents', 250000, 'pay_day', 10));
   if (select active from public.expense_templates where id = v_tpl.id) then raise exception 'FALHA folha: inativa com recorrência ativa'; end if;
+  if extract(day from current_date) <= 10 and exists (
+    select 1 from public.expenses where template_id = v_tpl.id and deleted_at is null
+      and template_month = date_trunc('month', current_date)::date
+  ) then
+    raise exception 'FALHA folha: inativa com o salário do mês ainda lançado';
+  end if;
 
   -- PJ com valor fixo: categoria de prestadores; fechar as horas é recusado.
   v_pj := public.save_employee(v_co, null, jsonb_build_object(
