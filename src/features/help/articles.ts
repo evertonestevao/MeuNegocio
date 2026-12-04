@@ -184,7 +184,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "orcamentos",
     summary: "Uma sequência só para o que foi aprovado, como na planilha, além do número do orçamento.",
     steps: [
-      "Em Configurações, Dados da empresa, escolha em Numeração dos serviços aprovados a palavra: Obra, Serviço, OS ou Contrato. Salve.",
+      "Em Configurações, no cartão Dados para orçamentos, escolha em Numeração dos serviços aprovados a palavra: Obra, Serviço, OS ou Contrato. Toque em Salvar dados.",
       "Ao tocar em Cliente aprovou, o Nº da obra já vem com o próximo da sequência. Troque se quiser e registre a aprovação.",
       "Para mudar depois, abra o orçamento aprovado e toque em Alterar nº.",
       "O número aparece em Serviços, nos Gastos ligados ao serviço e nas contas a receber. Busque por ele em Orçamentos.",
