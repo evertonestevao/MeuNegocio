@@ -22,6 +22,7 @@ export async function getFinanceService(): Promise<FinanceService> {
     listExpenseTemplates: expenses.listTemplates,
     listGeneratedTemplateIds: expenses.listGeneratedTemplateIds,
     listOpenQuotes: quotes.listOpen,
+    listClientQuoteDates: quotes.listClientQuoteDates,
     listVisits: (companyId, from, to) => visits.list(companyId, { from, to }),
     listOpenReceivables: receivables.listOpen,
     listReceivedReceivables: receivables.listReceived,

@@ -88,6 +88,18 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
       return counts;
     },
 
+    async listClientQuoteDates(companyId, since) {
+      const { data, error } = await client
+        .from("quotes")
+        .select("client_id, created_at")
+        .eq("company_id", companyId)
+        .is("deleted_at", null)
+        .not("client_id", "is", null)
+        .gte("created_at", since);
+      if (error) fail(error);
+      return (data ?? []) as { client_id: string; created_at: string }[];
+    },
+
     async countCreatedSince(companyId, sinceIso) {
       const { count, error } = await client
         .from("quotes")

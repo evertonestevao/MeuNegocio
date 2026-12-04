@@ -22,11 +22,18 @@ export interface VisitRepository {
 
 /**
  * Visitas técnicas já feitas que ainda não viraram orçamento: o cliente que esfria. Só as concluídas,
- * sem orçamento ligado, da mais antiga para a mais nova.
+ * sem orçamento ligado, da mais antiga para a mais nova. O orçamento pode ter sido feito por "Novo
+ * orçamento", sem o atalho da visita: se o cliente tem um orçamento criado no dia da visita ou depois,
+ * ela não é cobrada.
  */
-export function assessmentsWithoutQuote(visits: VisitListItem[]): VisitListItem[] {
+export function assessmentsWithoutQuote(
+  visits: VisitListItem[],
+  clientQuotes: { client_id: string; created_at: string }[] = [],
+): VisitListItem[] {
+  const quotedAfter = (visit: VisitListItem) =>
+    clientQuotes.some((quote) => quote.client_id === visit.client_id && quote.created_at.slice(0, 10) >= visit.visit_date);
   return visits
-    .filter((visit) => visit.kind === "assessment" && visit.status === "completed" && !visit.quote_id)
+    .filter((visit) => visit.kind === "assessment" && visit.status === "completed" && !visit.quote_id && !quotedAfter(visit))
     .toSorted((a, b) => `${a.visit_date}${a.starts_at}`.localeCompare(`${b.visit_date}${b.starts_at}`));
 }
 

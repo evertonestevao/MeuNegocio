@@ -20,6 +20,7 @@ function makeReaders() {
     listExpenses: vi.fn<FinanceReaders["listExpenses"]>(async () => []),
     listExpenseTemplates: vi.fn<FinanceReaders["listExpenseTemplates"]>(async () => []),
     listGeneratedTemplateIds: vi.fn<FinanceReaders["listGeneratedTemplateIds"]>(async () => []),
+    listClientQuoteDates: vi.fn<FinanceReaders["listClientQuoteDates"]>(async () => []),
     listOpenQuotes: vi.fn(async (): Promise<QuoteListItem[]> => []),
     listVisits: vi.fn(async (): Promise<VisitListItem[]> => []),
     listOpenReceivables: vi.fn(async (): Promise<Receivable[]> => []),

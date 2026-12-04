@@ -123,6 +123,13 @@ describe("visita técnica e orçamento", () => {
     expect(rows.map((row) => row.id)).toEqual(["antiga", "nova"]);
   });
 
+  it("orçamento feito sem o atalho (no dia da visita ou depois) tira a visita do aviso; um de antes, não", () => {
+    const visits = [visit({ id: "v1", client_id: "c", visit_date: "2026-11-05" })];
+    expect(assessmentsWithoutQuote(visits, [{ client_id: "c", created_at: "2026-11-05T15:00:00Z" }])).toEqual([]);
+    expect(assessmentsWithoutQuote(visits, [{ client_id: "c", created_at: "2026-11-01T15:00:00Z" }])).toHaveLength(1);
+    expect(assessmentsWithoutQuote(visits, [{ client_id: "outro", created_at: "2026-11-09T15:00:00Z" }])).toHaveLength(1);
+  });
+
   it("técnico não liga visita a orçamento; o escritório liga pelo banco", async () => {
     const repo = makeRepo();
     const service = createVisitService(repo);

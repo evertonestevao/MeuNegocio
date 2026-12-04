@@ -26,6 +26,7 @@ function makeRepo() {
     listOpen: vi.fn(async () => []),
     countByStatus: vi.fn(async () => ({})),
     countCreatedSince: vi.fn(async () => 0),
+    listClientQuoteDates: vi.fn(async () => []),
     get: vi.fn(async () => null),
     listItems: vi.fn(async () => []),
     listResponses: vi.fn(async () => []),

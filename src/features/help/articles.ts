@@ -190,7 +190,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Na página do orçamento, Do começo ao fim mostra a visita, o envio, a aprovação, a execução e o faturamento.",
     ],
     tips: [
-      "No Início, Visitas técnicas sem orçamento lembra quem foi visitado e ainda não recebeu proposta.",
+      "No Início, Visitas técnicas sem orçamento lembra quem foi visitado e ainda não recebeu proposta. Se o orçamento foi feito por Novo orçamento, o cliente sai do aviso.",
+      "Orçamento sem visita técnica também vale: Do começo ao fim mostra Sem visita técnica. Para ligar um orçamento que já existe, edite a visita na Agenda e escolha o Orçamento relacionado.",
       "Depois de ligada, a visita mostra Ver orçamento no lugar de Fazer orçamento.",
     ],
     keywords: ["visita técnica", "orçamento", "proposta", "fotos", "ordem de serviço", "linha do tempo", "começo ao fim"],

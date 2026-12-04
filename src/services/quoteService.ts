@@ -21,6 +21,8 @@ export interface QuoteRepository {
   countByStatus(companyId: string): Promise<Partial<Record<QuoteStatus, number>>>;
   /** Conta também os apagados: criar e excluir não libera o limite do mês. */
   countCreatedSince(companyId: string, sinceIso: string): Promise<number>;
+  /** Cliente e data de criação dos orçamentos criados desde a data (qualquer situação, sem os excluídos). */
+  listClientQuoteDates(companyId: string, since: string): Promise<{ client_id: string; created_at: string }[]>;
   get(companyId: string, quoteId: string): Promise<Quote | null>;
   /** Quando o cliente abriu o link; null se ainda não abriu. */
   getView(companyId: string, quoteId: string): Promise<QuoteView | null>;

@@ -24,6 +24,8 @@ export interface FinanceReaders {
   /** Recorrências que já geraram o lançamento do mês (mesmo que ele tenha sido excluído depois). */
   listGeneratedTemplateIds(companyId: string, month: string): Promise<string[]>;
   listOpenQuotes(companyId: string): Promise<QuoteListItem[]>;
+  /** Cliente e data dos orçamentos criados desde a data: diz se a visita técnica já virou orçamento. */
+  listClientQuoteDates(companyId: string, since: string): Promise<{ client_id: string; created_at: string }[]>;
   listVisits(companyId: string, from: string, to: string): Promise<VisitListItem[]>;
   listOpenReceivables(companyId: string): Promise<Receivable[]>;
   listReceivedReceivables(companyId: string, from: string, to: string): Promise<Receivable[]>;
@@ -378,11 +380,13 @@ export function createFinanceService(readers: FinanceReaders) {
         throw new AppError("forbidden", "Sem permissão para acessar o início");
       }
       const tomorrow = addDays(today, 1);
-      const [visits, openQuotes, recentVisits] = await Promise.all([
+      const followUpFrom = addDays(today, -ASSESSMENT_FOLLOW_UP_DAYS);
+      const [visits, openQuotes, recentVisits, clientQuotes] = await Promise.all([
         readers.listVisits(actor.companyId, today, addDays(today, 6)),
         readers.listOpenQuotes(actor.companyId),
         // Visitas técnicas dos últimos dias que ainda não viraram orçamento: o cliente que esfria.
-        readers.listVisits(actor.companyId, addDays(today, -ASSESSMENT_FOLLOW_UP_DAYS), today),
+        readers.listVisits(actor.companyId, followUpFrom, today),
+        readers.listClientQuoteDates(actor.companyId, followUpFrom),
       ]);
       const active = visits.filter((visit) => visit.status !== "canceled");
 
@@ -426,7 +430,7 @@ export function createFinanceService(readers: FinanceReaders) {
         awaitingReply: openQuotes.filter((quote) => quote.status === "sent"),
         awaitingClose: openQuotes.filter((quote) => quote.status === "approved"),
         forecast: buildForecast(openQuotes),
-        assessmentsWithoutQuote: assessmentsWithoutQuote(recentVisits),
+        assessmentsWithoutQuote: assessmentsWithoutQuote(recentVisits, clientQuotes),
         finance,
       };
     },

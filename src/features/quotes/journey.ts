@@ -67,7 +67,8 @@ export function buildServiceJourney(input: JourneyInput): JourneyStep[] {
   } else if (nextAssessment) {
     steps.push({ key: "assessment", title: "Visita técnica", state: "current", detail: `Agendada para ${short(nextAssessment.visit_date)}` });
   } else {
-    steps.push({ key: "assessment", title: "Visita técnica", state: "skipped", detail: "Nenhuma ligada a este orçamento" });
+    // Orçamento sem visita técnica é um caminho normal: aparece neutro, não como pendência.
+    steps.push({ key: "assessment", title: "Visita técnica", state: "skipped", detail: "Sem visita técnica" });
   }
 
   // 2. Orçamento: criado e enviado.
