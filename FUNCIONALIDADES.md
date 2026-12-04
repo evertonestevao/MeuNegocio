@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-04 (valor da próxima cobrança no mensal; assinar outro plano no teste com cartão cancela o teste no gateway; mês pago lido no checkout concluído)
+**Última atualização:** 2026-12-04 (valor da próxima cobrança no mensal; assinar outro plano no teste com cartão cancela o teste no gateway; mês pago lido no checkout concluído; comissão de cada cobrança mensal cobre 1 mês, sem depender do plano)
 
 ## Sumário
 
@@ -398,7 +398,7 @@ Depois do login, quem é só vendedor vai para `/vendedor`; quem também é clie
 **Comissão** (gateway Asaas; Stripe não gera comissão):
 
 - **Contratação:** se a empresa nunca pagou, o checkout grava a indicação do cookie e cria o vínculo, só para plano liberado e sem auto-indicação. O nº da venda e a faixa de comissão são definidos no primeiro pagamento confirmado; checkout abandonado não conta.
-- **Pagamento confirmado:** gera um lançamento por pagamento recebido, sobre o valor bruto: anual à vista gera 1, e 12 cobranças geram 12. O valor fixo vale por pagamento, sem multiplicar. A duração conta os meses cobertos pelo ciclo do plano (mensal 1, anual 12), e o valor é proporcional quando resta menos do que o pagamento cobre. Continua gerando com o módulo desligado.
+- **Pagamento confirmado:** gera um lançamento por pagamento recebido, sobre o valor bruto: anual à vista gera 1, e 12 cobranças geram 12. O valor fixo vale por pagamento, sem multiplicar. A duração conta os meses cobertos por pagamento: cada cobrança de assinatura que renova cobre 1 mês (mensal e plano em ciclo, como o anual em 12 parcelas), sem depender do plano vir no aviso do gateway (as cobranças seguintes do checkout do Asaas não o trazem); só a compra antiga à vista cobre o período do plano (anual 12). O valor é proporcional quando resta menos do que o pagamento cobre. Continua gerando com o módulo desligado.
 - **Estorno:** reverte ou recalcula o lançamento pendente; o já pago não muda e fica sinalizado.
 - **Assinatura cancelada:** encerra o vínculo.
 - **Falha:** nunca afeta o pagamento. Fica em `reseller_commission_failures`, com reprocesso manual idempotente pela action `reprocessCommissionFailureAction`, só para o super admin.

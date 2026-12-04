@@ -56,10 +56,29 @@ describe("pagamento recebido", () => {
     });
   });
 
-  it("months_covered vem do ciclo do plano", async () => {
+  it("cobrança de assinatura que renova cobre 1 mês, também no anual em parcelas", async () => {
     const repo = makeRepo();
     await createCommissionService(repo).processEvent({ ...baseEvent, planId: "plan-year" });
+    expect(repo.registerCommission).toHaveBeenCalledWith(expect.objectContaining({ monthsCovered: 1 }));
+  });
+
+  it("cobrança mensal sem o plano no evento (assinatura do checkout) registra, sem pendência", async () => {
+    const repo = makeRepo();
+    await createCommissionService(repo).processEvent({ ...baseEvent, planId: null });
+    expect(repo.registerCommission).toHaveBeenCalledWith(expect.objectContaining({ monthsCovered: 1 }));
+    expect(repo.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it("compra antiga à vista cobre o período do plano", async () => {
+    const repo = makeRepo();
+    await createCommissionService(repo).processEvent({ ...baseEvent, planId: "plan-year", nonRenewing: true });
     expect(repo.registerCommission).toHaveBeenCalledWith(expect.objectContaining({ monthsCovered: 12 }));
+  });
+
+  it("parcela da compra antiga parcelada cobre 1 mês", async () => {
+    const repo = makeRepo();
+    await createCommissionService(repo).processEvent({ ...baseEvent, planId: "plan-year", nonRenewing: true, installmentPayment: true });
+    expect(repo.registerCommission).toHaveBeenCalledWith(expect.objectContaining({ monthsCovered: 1 }));
   });
 
   it("empresa ausente no evento é buscada pela assinatura", async () => {
@@ -125,9 +144,9 @@ describe("falha de comissão", () => {
     );
   });
 
-  it("plano desconhecido vira pendência em vez de assumir mensal", async () => {
+  it("compra à vista com plano desconhecido vira pendência em vez de assumir mensal", async () => {
     const repo = makeRepo();
-    await createCommissionService(repo).processEvent({ ...baseEvent, planId: "sumiu" });
+    await createCommissionService(repo).processEvent({ ...baseEvent, planId: "sumiu", nonRenewing: true });
     expect(repo.registerCommission).not.toHaveBeenCalled();
     expect(repo.recordFailure).toHaveBeenCalled();
   });

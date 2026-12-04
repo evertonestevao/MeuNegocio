@@ -52,21 +52,28 @@ export function createCommissionService(repo: CommissionRepository) {
       : null;
   }
 
+  /**
+   * Meses que o pagamento cobre. Assinatura que renova cobra todo mês no gateway, inclusive o plano em
+   * ciclo (anual em 12 parcelas): 1 mês, sem precisar do plano, que as cobranças seguintes do checkout
+   * nem trazem. Só a compra antiga à vista (sem renovação e sem parcelas) cobre o período inteiro do plano.
+   */
+  async function monthsCovered(event: NormalizedPaymentEvent): Promise<number> {
+    if (!event.nonRenewing || event.installmentPayment) return 1;
+    const interval = event.planId ? await repo.getPlanInterval(event.planId) : null;
+    if (!interval) throw new AppError("internal_error", "Pagamento à vista sem plano para calcular meses cobertos");
+    return MONTHS_BY_INTERVAL[interval];
+  }
+
   async function apply(event: NormalizedPaymentEvent): Promise<void> {
     if (event.type === "subscription.activated" && event.payment) {
       const companyId = await resolveCompanyId(event);
       if (!companyId) return;
-      const interval = event.planId ? await repo.getPlanInterval(event.planId) : null;
-      if (!interval) {
-        throw new AppError("internal_error", "Pagamento sem plano para calcular meses cobertos");
-      }
       await repo.registerCommission({
         companyId,
         gateway: event.gateway,
         externalPaymentId: event.payment.externalId,
         grossAmountCents: event.payment.grossAmountCents,
-        // Cada parcela é um pagamento de 1 mês; à vista, o anual cobre os 12.
-        monthsCovered: event.installmentPayment ? 1 : MONTHS_BY_INTERVAL[interval],
+        monthsCovered: await monthsCovered(event),
       });
     } else if (event.type === "payment.refunded" && event.refund) {
       await repo.reverseCommission(event.gateway, event.refund.externalPaymentId, event.refund.refundedCents);
