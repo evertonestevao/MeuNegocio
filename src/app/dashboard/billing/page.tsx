@@ -118,8 +118,9 @@ export default async function BillingPage() {
   const plansToShow =
     switchMode && subscribedPlan && subscription
       ? switchablePlans(subscribedPlan, planMonthlyCents(subscribedPlan, subscription.contracted_price_cents), plansForSale(plans))
-      : inPilot
-        ? []
+      : inPilot || endingAtTermEnd
+        ? // Renovação desligada: as parcelas do ciclo ainda correm; outra assinatura cobraria em dobro.
+          []
         : plansForSale(plans).filter((plan) => !isNoChargePlan(plan));
 
   return (
