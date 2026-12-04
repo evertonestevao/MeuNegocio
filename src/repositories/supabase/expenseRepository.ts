@@ -230,6 +230,18 @@ export function createSupabaseExpenseRepository(client: SupabaseClient): Expense
 
     softDeleteTemplate: (companyId, templateId) => softDelete("expense_templates", companyId, templateId),
 
+    // Com os excluídos: lançamento gerado e excluído não volta, então a recorrência já gerou o mês.
+    async listGeneratedTemplateIds(companyId, month) {
+      const { data, error } = await client
+        .from("expenses")
+        .select("template_id")
+        .eq("company_id", companyId)
+        .eq("template_month", month)
+        .not("template_id", "is", null);
+      if (error) fail(error);
+      return [...new Set(((data ?? []) as { template_id: string }[]).map((row) => row.template_id))];
+    },
+
     async listSuppliers(companyId) {
       const { data, error } = await client
         .from("suppliers")

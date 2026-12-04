@@ -29,6 +29,8 @@ export interface ExpenseRepository {
   insertTemplate(companyId: string, input: ExpenseTemplateInput): Promise<void>;
   updateTemplate(companyId: string, templateId: string, input: ExpenseTemplateInput): Promise<void>;
   softDeleteTemplate(companyId: string, templateId: string): Promise<void>;
+  /** Recorrências que já geraram o lançamento do mês (inclusive os excluídos depois). */
+  listGeneratedTemplateIds(companyId: string, month: string): Promise<string[]>;
 
   listSuppliers(companyId: string): Promise<Supplier[]>;
   getSupplier(companyId: string, supplierId: string): Promise<Supplier | null>;

@@ -32,6 +32,7 @@ function makeRepo() {
     insertTemplate: vi.fn(async () => undefined),
     updateTemplate: vi.fn(async () => undefined),
     softDeleteTemplate: vi.fn(async () => undefined),
+    listGeneratedTemplateIds: vi.fn(async () => []),
     listCategories: vi.fn(async (): Promise<ExpenseCategory[]> => [
       { id: "c1", name: "Aluguel", system_key: null },
       { id: "c2", name: "Prestadores", system_key: "contractors" },

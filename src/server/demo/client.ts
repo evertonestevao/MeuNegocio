@@ -76,6 +76,11 @@ function fixtures() {
         row[column] = shiftToCurrentMonth(String(original[table][index][column]), today);
       });
     }
+    // Lançamento gerado por recorrência: o mês dele acompanha a data, para a previsão saber o que o
+    // mês atual já gerou.
+    tables.expenses.forEach((row) => {
+      if (row.template_month) row.template_month = `${String(row.expense_date).slice(0, 7)}-01`;
+    });
     // Parcelas andam com o faturamento, por meses. O vencimento pode ficar no futuro; a data de
     // recebimento, não.
     tables.receivables.forEach((row, index) => {

@@ -20,6 +20,8 @@ export interface FinanceReaders {
   listRevenues(companyId: string, from: string, to: string): Promise<RevenueListItem[]>;
   listExpenses(companyId: string, from: string, to: string): Promise<Expense[]>;
   listExpenseTemplates(companyId: string): Promise<ExpenseTemplate[]>;
+  /** Recorrências que já geraram o lançamento do mês (mesmo que ele tenha sido excluído depois). */
+  listGeneratedTemplateIds(companyId: string, month: string): Promise<string[]>;
   listOpenQuotes(companyId: string): Promise<QuoteListItem[]>;
   listVisits(companyId: string, from: string, to: string): Promise<VisitListItem[]>;
   listOpenReceivables(companyId: string): Promise<Receivable[]>;
@@ -141,26 +143,40 @@ export interface HomeFinance {
 
 /**
  * Recorrências que vencem até `until` em meses ainda não gerados. O mês só é gerado quando começa,
- * então, no fim do mês, as contas do início do próximo ainda não são lançamentos. O mês atual fica
- * de fora: ele já foi gerado, e um lançamento excluído não pode voltar a contar. Regras de
- * vigência iguais às de public.generate_month_expenses.
+ * então, no fim do mês, as contas do início do próximo ainda não são lançamentos. No mês atual entra
+ * só a recorrência que ainda não gerou o lançamento dele (`generatedThisMonth`), com vencimento de hoje
+ * em diante: a criada hoje só é gerada pelo job da madrugada. A que já gerou fica de fora, e um
+ * lançamento excluído não volta a contar. Regras de vigência iguais às de public.generate_month_expenses.
  */
-export function projectUngeneratedRecurring(templates: ExpenseTemplate[], today: string, until: string): Sized[] {
-  return projectRecurringDated(templates, today, until).map(({ amount_cents }) => ({ amount_cents }));
+export function projectUngeneratedRecurring(
+  templates: ExpenseTemplate[],
+  today: string,
+  until: string,
+  generatedThisMonth?: ReadonlySet<string>,
+): Sized[] {
+  return projectRecurringDated(templates, today, until, generatedThisMonth).map(({ amount_cents }) => ({ amount_cents }));
 }
 
 /** As mesmas recorrências ainda não geradas, com a data em que vão vencer. */
-export function projectRecurringDated(templates: ExpenseTemplate[], today: string, until: string): (Sized & { date: string })[] {
+export function projectRecurringDated(
+  templates: ExpenseTemplate[],
+  today: string,
+  until: string,
+  generatedThisMonth?: ReadonlySet<string>,
+): (Sized & { date: string })[] {
   const currentMonth = `${today.slice(0, 7)}-01`;
   const lastMonth = `${until.slice(0, 7)}-01`;
   const projected: (Sized & { date: string })[] = [];
-  for (let month = addMonths(currentMonth, 1); month <= lastMonth; month = addMonths(month, 1)) {
+  // Sem a lista do que já foi gerado, o mês atual conta como gerado (o job roda todo dia).
+  const firstMonth = generatedThisMonth ? currentMonth : addMonths(currentMonth, 1);
+  for (let month = firstMonth; month <= lastMonth; month = addMonths(month, 1)) {
     for (const template of templates) {
       const inForce =
         template.active &&
         template.starts_on.slice(0, 7) <= month.slice(0, 7) &&
         (template.ends_on === null || template.ends_on.slice(0, 7) >= month.slice(0, 7));
       const date = addDays(month, template.day_of_month - 1);
+      if (month === currentMonth && (generatedThisMonth!.has(template.id) || date < today)) continue;
       if (inForce && date <= until) projected.push({ amount_cents: template.amount_cents, date });
     }
   }
@@ -191,16 +207,18 @@ type CashFlowInput = {
   open: Pick<Receivable, "due_date" | "amount_cents" | "fee_cents" | "received_on">[];
   payables: Outflow[];
   templates: ExpenseTemplate[];
+  /** Recorrências que já geraram o lançamento do mês atual. */
+  generatedThisMonth?: ReadonlySet<string>;
 };
 
 /** A conta do fluxo de caixa para quaisquer períodos (semanas ou meses): entra, sai e o acumulado desde hoje. */
 function cashFlowPeriods(input: CashFlowInput, periods: { start: string; end: string }[]) {
-  const { today, open, payables, templates } = input;
+  const { today, open, payables, templates, generatedThisMonth } = input;
   const until = periods[periods.length - 1].end;
   const pending = open.filter((item) => !item.received_on);
   const outgoing = [
     ...upcomingOutflows(payables, today, until).map((item) => ({ date: outflowDate(item), amount_cents: item.amount_cents })),
-    ...projectRecurringDated(templates, today, until),
+    ...projectRecurringDated(templates, today, until, generatedThisMonth),
   ];
   let cumulative = 0;
   const rows: CashFlowWeek[] = periods.map(({ start, end }) => {
@@ -331,7 +349,7 @@ export function createFinanceService(readers: FinanceReaders) {
       const flowUntil = addDays(addMonths(`${today.slice(0, 7)}-01`, PROJECTION_MONTHS), -1);
       // O pago vai até o fim da janela do fluxo: recorrências geradas já têm o pagamento marcado na data delas.
       const paidUntil = flowUntil > to ? flowUntil : to;
-      const [revenues, expenses, openQuotes, received, open, templates, openPayables, paid] = await Promise.all([
+      const [revenues, expenses, openQuotes, received, open, templates, openPayables, paid, generated] = await Promise.all([
         readers.listRevenues(actor.companyId, from, to),
         readers.listExpenses(actor.companyId, from, to),
         readers.listOpenQuotes(actor.companyId),
@@ -340,11 +358,13 @@ export function createFinanceService(readers: FinanceReaders) {
         readers.listExpenseTemplates(actor.companyId),
         readers.listOpenPayables(actor.companyId),
         readers.listPaidPayables(actor.companyId, from, paidUntil),
+        readers.listGeneratedTemplateIds(actor.companyId, `${today.slice(0, 7)}-01`),
       ]);
+      const generatedThisMonth = new Set(generated);
       return {
         ...buildFinanceOverview({ month, today, revenues, expenses, openQuotes, received, open, paid }),
-        cashFlow: buildCashFlow({ today, open, payables: [...openPayables, ...paid], templates }),
-        projection: buildProjection({ today, open, payables: [...openPayables, ...paid], templates }),
+        cashFlow: buildCashFlow({ today, open, payables: [...openPayables, ...paid], templates, generatedThisMonth }),
+        projection: buildProjection({ today, open, payables: [...openPayables, ...paid], templates, generatedThisMonth }),
       };
     },
 
@@ -368,7 +388,7 @@ export function createFinanceService(readers: FinanceReaders) {
         // Seis meses de uma vez: o mês atual sai do mesmo resultado, para o gráfico.
         const trendStart = addMonths(monthStart, -5);
         const paidUntil = until > monthEnd ? until : monthEnd;
-        const [sixMonthRevenues, sixMonthExpenses, templates, received, open, openPayables, paid] = await Promise.all([
+        const [sixMonthRevenues, sixMonthExpenses, templates, received, open, openPayables, paid, generated] = await Promise.all([
           readers.listRevenues(actor.companyId, trendStart, monthEnd),
           readers.listExpenses(actor.companyId, trendStart, monthEnd),
           readers.listExpenseTemplates(actor.companyId),
@@ -376,8 +396,9 @@ export function createFinanceService(readers: FinanceReaders) {
           readers.listOpenReceivables(actor.companyId),
           readers.listOpenPayables(actor.companyId),
           readers.listPaidPayables(actor.companyId, trendStart, paidUntil),
+          readers.listGeneratedTemplateIds(actor.companyId, monthStart),
         ]);
-        const projected = projectUngeneratedRecurring(templates, today, until);
+        const projected = projectUngeneratedRecurring(templates, today, until, new Set(generated));
         const overview = buildFinanceOverview({ month: monthStart, today, revenues: sixMonthRevenues, expenses: sixMonthExpenses, openQuotes: [], received, open, paid });
         finance = buildHomeFinance({
           today,

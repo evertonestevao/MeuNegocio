@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActorContext } from "@/server/actor";
 import type { QuoteListItem, VisitListItem } from "@/types/database";
 import type { Expense, ExpenseTemplate, PayableItem, Receivable, RevenueListItem } from "@/types/finance";
-import { buildCashFlow, buildProjection, buildFinanceOverview, buildForecast, buildWeekLoad, createFinanceService, percentChange, projectUngeneratedRecurring, type FinanceReaders } from "./financeService";
+import { buildCashFlow, buildProjection, buildFinanceOverview, buildForecast, buildWeekLoad, createFinanceService, percentChange, projectRecurringDated, projectUngeneratedRecurring, type FinanceReaders } from "./financeService";
 
 const OWNER: ActorContext = { companyId: "co", role: "owner" };
 const MEMBER: ActorContext = { companyId: "co", role: "member" };
@@ -19,6 +19,7 @@ function makeReaders() {
     listRevenues: vi.fn(async (): Promise<RevenueListItem[]> => []),
     listExpenses: vi.fn<FinanceReaders["listExpenses"]>(async () => []),
     listExpenseTemplates: vi.fn<FinanceReaders["listExpenseTemplates"]>(async () => []),
+    listGeneratedTemplateIds: vi.fn<FinanceReaders["listGeneratedTemplateIds"]>(async () => []),
     listOpenQuotes: vi.fn(async (): Promise<QuoteListItem[]> => []),
     listVisits: vi.fn(async (): Promise<VisitListItem[]> => []),
     listOpenReceivables: vi.fn(async (): Promise<Receivable[]> => []),
@@ -206,6 +207,17 @@ describe("início", () => {
 
     it("no meio do mês não projeta: o mês atual já foi gerado e excluir não pode voltar", () => {
       expect(projectUngeneratedRecurring([template({})], "2026-10-10", "2026-10-17")).toEqual([]);
+    });
+
+    it("no mês atual, entra a recorrência que ainda não gerou o lançamento, de hoje em diante", () => {
+      const created = [template({ id: "nova", day_of_month: 15 }), template({ id: "passou", day_of_month: 5 }), template({ id: "gerada", day_of_month: 20 })];
+      const projected = projectRecurringDated(created, "2026-10-10", "2026-10-31", new Set(["gerada"]));
+      // A do dia 5 já passou (o job gera, mas já não sai mais à frente); a gerada já é lançamento.
+      expect(projected).toEqual([{ amount_cents: 1000, date: "2026-10-15" }]);
+    });
+
+    it("lançamento gerado e excluído no mês não volta a contar", () => {
+      expect(projectUngeneratedRecurring([template({ id: "t" })], "2026-10-01", "2026-10-31", new Set(["t"]))).toEqual([]);
     });
 
     it("ignora vencimento depois do prazo", () => {
