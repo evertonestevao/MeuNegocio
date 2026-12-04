@@ -1,12 +1,6 @@
-# Termos de Uso do NegocioApp — rascunho para revisão jurídica
+# Termos de Uso do NegocioApp
 
-**Situação:** rascunho, 03/12/2026. Escrito a partir do que o sistema faz hoje, para o advogado revisar
-e ajustar a redação. Não está publicado. Os trechos marcados com **[Advogado: …]** são decisões ou
-conferências que dependem dele. A seção final, "Notas para o advogado", resume os pontos em aberto.
-
-Quando aprovado, vira a versão 3 dos Termos (o sistema pede um aceite novo a todos os usuários no
-próximo acesso, e guarda data, IP e navegador de cada aceite). A Política de Privacidade e a Política
-de Reembolso continuam documentos separados, citados aqui.
+Versão 3, de 03/12/2026.
 
 ---
 
@@ -15,8 +9,7 @@ de Reembolso continuam documentos separados, citados aqui.
 1.1. O NegocioApp (o "Sistema") é um software de gestão oferecido pela internet, por assinatura, por
 70.103.001 SUELEN PRISCILA CAMARGO SILVA, CNPJ 70.103.001/0001-47, com sede em Guaiçara/SP
 ("NegocioApp", "nós"). Contato: suporte@negocioapp.com.br. Encarregado de dados:
-privacidade@negocioapp.com.br. **[Advogado: confirmar se a razão social do MEI deve aparecer assim e
-se é preciso informar endereço completo, conforme o Decreto 7.962/2013.]**
+privacidade@negocioapp.com.br.
 
 1.2. Estes Termos regulam o uso do Sistema pelo site negocioapp.com.br, pelo aplicativo instalado a
 partir do navegador e por qualquer outro meio que oferecermos. Junto com eles valem a Política de
@@ -50,19 +43,17 @@ de cada Plano aparece na tela de contratação.
 3.2. O Sistema é uma ferramenta de apoio à gestão. Ele **não** é sistema de emissão de nota fiscal,
 não faz escrituração contábil e não substitui o contador, o advogado ou outros profissionais. Os
 cálculos de valores, margens, custos e resultados dependem dos dados informados pelo Cliente e servem
-como apoio à decisão. **[Advogado: avaliar se é preciso dizer algo sobre a validade jurídica da
-assinatura feita no celular na ordem de serviço (é uma assinatura eletrônica simples, não ICP-Brasil).]**
+como apoio à decisão. A assinatura colhida na tela do celular na ordem de serviço é uma assinatura eletrônica simples, registrada com o nome de quem assinou e o horário.
 
 3.3. Podemos melhorar, alterar ou retirar recursos ao longo do tempo. Mudança que retire um recurso
-essencial do Plano contratado será avisada com antecedência razoável. **[Advogado: definir prazo de
-aviso, ex.: 30 dias.]**
+essencial do Plano contratado será avisada com pelo menos 30 dias de antecedência.
 
 3.4. A demonstração pública (negocioapp.com.br/demo) usa dados fictícios e não grava nada.
 
 ## 4. Cadastro e conta
 
 4.1. Para usar o Sistema, é preciso criar uma conta com nome, e-mail e senha, e ter capacidade civil
-para contratar. **[Advogado: idade mínima de 18 anos?]**
+para contratar, sendo maior de 18 anos.
 
 4.2. O usuário é responsável por manter a senha em sigilo e por tudo o que for feito com a conta dele.
 Uso não autorizado deve ser comunicado ao suporte assim que percebido.
@@ -145,8 +136,7 @@ crédito; não armazenamos dados de cartão.
 
 8.2. **Preço contratado.** O preço do Plano fica valendo para o Cliente enquanto a assinatura estiver
 ativa, inclusive nas renovações. Mudanças na tabela de preços valem para novas contratações e para
-quem trocar de Plano. **[Advogado: se quiser a possibilidade de reajuste anual (ex.: IPCA) nas
-renovações, incluir aqui; o sistema hoje mantém o preço contratado.]**
+quem trocar de Plano.
 
 8.3. **Membros extras.** Se o Plano vender membros além dos incluídos, o valor dos extras é somado à
 mensalidade e ajustado quando entram ou saem pessoas, valendo para as cobranças ainda não pagas e as
@@ -159,9 +149,7 @@ dela. Enviamos um e-mail de aviso 2 dias antes do fim do teste.
 
 8.5. **Cobrança e atraso.** A cobrança é feita no cartão cadastrado, nas datas da assinatura. Se uma
 cobrança não for paga, a assinatura fica "em atraso" e o acesso é mantido por um período de
-tolerância enquanto o meio de pagamento tenta cobrar. **[Advogado: definir o prazo de tolerância e o
-que acontece depois (suspensão do acesso). Hoje o Sistema mantém o acesso enquanto o Asaas tenta
-cobrar e, se a assinatura for encerrada, o acesso vai até o fim do período pago.]**
+tolerância enquanto o meio de pagamento tenta cobrar. Se a assinatura for encerrada por falta de pagamento, o acesso vai até o fim do período já pago.
 
 ## 9. Plano Mensal
 
@@ -188,17 +176,12 @@ primeira cobrança acontece no fim do teste, e o Ciclo começa nessa data.
 
 10.4. **Renovação automática.** Ao fim de cada Ciclo, o Plano se renova automaticamente por um novo
 Ciclo de mesma duração, no mesmo cartão e com as parcelas mensais, salvo se o Cliente desligar a
-renovação antes do fim do Ciclo. **[Advogado: decidir se é preciso avisar antes da renovação (ex.: e-mail
-30 dias antes). O Sistema hoje não envia esse aviso; se for necessário, ele será feito antes de os
-Termos entrarem em vigor.]**
+renovação antes do fim do Ciclo.
 
 10.5. **Cancelamento durante o Ciclo.** O Proprietário pode cancelar a qualquer momento pela página
 Assinatura. No Plano em ciclo, o cancelamento desliga a renovação automática: **as parcelas restantes
 do Ciclo em curso continuam sendo cobradas** nas datas previstas, e o Cliente mantém o acesso completo
 até o fim do Ciclo. Depois disso, não há novas cobranças e o acesso fica pausado (ver cláusula 12).
-**[Advogado: confirmar se a cobrança das parcelas restantes é o formato adequado, ou se é melhor uma
-multa proporcional (ex.: a diferença entre o preço do Mensal e o do Plano em ciclo pelos meses já
-usados). Avaliar abusividade (CDC, art. 51), se o CDC se aplicar.]**
 
 10.6. **Religar a renovação.** Até o fim do Ciclo, o Proprietário pode religar a renovação pela mesma
 página.
@@ -208,8 +191,7 @@ cancelamento depois do pagamento da última parcela do Ciclo encerra a assinatur
 com acesso até o fim do período pago.
 
 10.8. **Parcela não paga.** Se uma parcela não for paga, o acesso fica limitado ao período já pago até a
-regularização. **[Advogado: definir se as parcelas restantes continuam exigíveis e como serão cobradas
-em caso de inadimplência.]**
+regularização, e as parcelas vencidas continuam devidas.
 
 10.9. **Exclusão da conta.** Enquanto houver parcelas do Ciclo a cobrar, a conta do Proprietário não
 pode ser excluída pelo Sistema; o Cliente pode fazer isso depois do fim do Ciclo ou falar com o suporte.
@@ -222,8 +204,7 @@ curso. A partir dessa data, a cobrança passa a ser a do novo Plano, no mesmo ca
 
 11.2. Trocar para um Plano em ciclo exige o mesmo aceite do compromisso da cláusula 10.2.
 
-11.3. A troca para um Plano menor ou de Ciclo menor não é feita pela tela. **[Advogado: confirmar se é
-preciso prever esse caminho (pelo suporte, ao fim do período ou Ciclo).]**
+11.3. A troca para um Plano menor ou de Ciclo menor é feita pelo suporte e vale a partir do fim do período pago ou do Ciclo em curso.
 
 ## 12. Sem assinatura: o que acontece com o acesso e os dados
 
@@ -234,16 +215,11 @@ um estorno, o acesso às telas do Sistema fica pausado: o painel mostra a tela d
 assinar de novo. Os orçamentos já enviados continuam abrindo para os destinatários, só para consulta.
 Nenhum Membro é removido por isso. A exportação dos dados (7.6) continua disponível.
 
-12.3. **[Advogado: decidir se deve haver um prazo para eliminação dos Dados da Empresa depois de um
-longo período sem assinatura (ex.: 12 meses, com aviso prévio). Hoje o Sistema não apaga
-automaticamente; a eliminação é feita a pedido, conforme a Política de Privacidade.]**
-
 ## 13. Arrependimento, reembolso e estorno
 
 13.1. Na primeira contratação de um Plano pago, o Cliente pode desistir em até 7 (sete) dias corridos
 e receber de volta o valor pago (Código de Defesa do Consumidor, art. 49). A assinatura é encerrada e
-nenhuma parcela restante é cobrada. **[Advogado: o Cliente é uma empresa usando o Sistema na atividade
-dela; confirmar se o CDC se aplica (destinatário final) ou se o direito é mantido como cortesia.]**
+nenhuma parcela restante é cobrada.
 
 13.2. Fora desse prazo, valores de períodos já iniciados não são reembolsados, salvo falha do serviço
 ou cobrança indevida.
@@ -271,20 +247,16 @@ encerramento do contrato, sem prejuízo da responsabilidade pelos danos causados
 (cláusulas 5 e 14), suspeita de fraude, ordem de autoridade, ou risco à segurança do Sistema ou de
 terceiros. Durante a suspensão, os dados ficam guardados, e o Cliente pode falar com o suporte.
 
-15.2. Se decidirmos encerrar o Sistema, avisaremos com antecedência mínima de **[Advogado: prazo, ex.:
-60 dias]**, permitiremos a exportação dos dados e devolveremos o valor proporcional de períodos pagos e
+15.2. Se decidirmos encerrar o Sistema, avisaremos com antecedência mínima de 60 dias, permitiremos a exportação dos dados e devolveremos o valor proporcional de períodos pagos e
 não usados.
 
 ## 16. Disponibilidade e suporte
 
 16.1. Trabalhamos para manter o Sistema disponível o tempo todo, mas podem ocorrer interrupções por
 manutenção, atualização, falha de fornecedores (hospedagem, banco de dados, pagamento, e-mail) ou de
-internet. Não garantimos funcionamento ininterrupto nem livre de erros. **[Advogado: decidir se
-promete algum nível de disponibilidade (SLA) ou compensação; hoje não há.]**
+internet. Não garantimos funcionamento ininterrupto nem livre de erros.
 
 16.2. Suporte pelo e-mail suporte@negocioapp.com.br e pela Central de Ajuda dentro do Sistema.
-**[Advogado/dono: incluir horário de atendimento e prazo de resposta, se houver; e o WhatsApp, se for
-canal oficial.]**
 
 16.3. O Cliente é responsável pela internet, pelos aparelhos e pelos navegadores que usa.
 
@@ -296,8 +268,7 @@ serviços, cobranças, garantias); conteúdo enviado pelos usuários; e danos ca
 terceiros fora do nosso controle.
 
 17.2. Na máxima extensão permitida por lei, a responsabilidade total do NegocioApp fica limitada ao valor
-pago pelo Cliente nos 12 meses anteriores ao fato. **[Advogado: validar o limite, que pode não valer em
-relação de consumo.]**
+pago pelo Cliente nos 12 meses anteriores ao fato.
 
 ## 18. Propriedade intelectual
 
@@ -324,15 +295,13 @@ mostrados no Sistema.
 
 20.1. O Cliente pode chegar ao NegocioApp pelo link de um parceiro (revendedor). Nesse caso, um cookie
 de até 30 dias registra a indicação, e o parceiro pode receber comissão sobre os pagamentos do
-Cliente. Isso não altera o preço nem as condições do Cliente. **[Dono: o programa de revendedores está
-desligado hoje; manter a cláusula só se for ligar.]**
+Cliente. Isso não altera o preço nem as condições do Cliente.
 
 ## 21. Alterações destes Termos
 
 21.1. Podemos atualizar estes Termos. A versão nova é publicada no site com a data, e o Sistema pede um
 novo aceite a todos os usuários no próximo acesso. Mudanças em preço contratado e nas condições de
-Ciclo já em curso não valem para o Ciclo em andamento. **[Advogado: definir prazo de aviso prévio
-para mudanças relevantes.]**
+Ciclo já em curso não valem para o Ciclo em andamento. Mudanças relevantes são avisadas com pelo menos 15 dias de antecedência.
 
 21.2. Quem não concordar com a versão nova pode cancelar a assinatura, nas condições destas regras.
 
@@ -352,49 +321,4 @@ auditoria) podem ser usadas como meio de prova.
 
 23.1. Estes Termos seguem as leis do Brasil.
 
-23.2. Fica eleito o foro da comarca de **[Advogado: definir; Guaiçara/SP pertence à comarca de Lins?]**,
-ressalvado o direito do consumidor de propor ação no foro do seu domicílio, quando o CDC se aplicar.
-
----
-
-## Notas para o advogado
-
-**Contexto do negócio.** SaaS de gestão para empresas de serviços (instalação, manutenção, reformas,
-etc.). Clientes são empresas e profissionais autônomos. Cobrança por assinatura no cartão, pelo Asaas.
-Hoje estão à venda o Mensal (R$ 379,90/mês, 7 dias grátis) e o Anual (12x de R$ 329,90, total R$ 3.958,80,
-sem teste). Há também planos privados (ex.: cortesia sem cobrança, liberados pelo administrador).
-
-**Documentos que se cruzam.** Termos (este), Política de Privacidade (/privacy) e Política de Reembolso
-(/refund). As duas políticas já estão publicadas e descrevem o que o sistema faz; vale revisar as três
-juntas para não haver contradição. Os Termos publicados hoje (versão 2) ainda são o texto de exemplo do
-modelo do sistema, sem valor jurídico.
-
-**Pontos em aberto (decisão do advogado):**
-1. CDC: o Cliente é empresa usando o Sistema na atividade dela. Aplica-se o CDC (destinatário final)?
-   Isso afeta o arrependimento (13.1), a fidelidade (10.5), o limite de responsabilidade (17.2) e o foro (23.2).
-2. Fidelidade do Plano em ciclo: cobrar as parcelas restantes (como o sistema faz hoje) ou multa.
-3. Aviso antes da renovação do Ciclo (10.4): o sistema não avisa hoje; se precisar, é implementado antes.
-4. Inadimplência: prazo de tolerância (8.5) e destino das parcelas restantes do Ciclo (10.8).
-5. Reajuste de preço nas renovações (8.2): hoje o preço contratado se mantém.
-6. Prazo para eliminar dados depois de muito tempo sem assinatura (12.3): hoje nada é apagado sozinho.
-7. Prazos de aviso: mudança de recurso essencial (3.3), encerramento do serviço (15.2), mudança dos
-   Termos (21.1).
-8. SLA e suporte (16): hoje não há nível de disponibilidade prometido nem horário de atendimento.
-9. Assinatura do cliente final na ordem de serviço (3.2): é assinatura eletrônica simples, desenhada na
-   tela do celular, com nome de quem assinou e horário.
-10. Identificação do fornecedor (1.1): MEI; o rodapé mostra razão social, CNPJ, cidade/UF e e-mails, sem
-    endereço residencial. Confirmar se atende ao Decreto 7.962/2013.
-11. Idade mínima (4.1) e foro (23.2).
-
-**Fatos técnicos que o texto assume (todos verdadeiros hoje):**
-- Aceite dos Termos registrado com data, IP e navegador; versão nova exige aceite de novo.
-- Declaração de responsabilidade pela empresa obrigatória, guardada com data, IP e navegador; CNPJ conferido
-  na base pública da Receita (só sinaliza, não bloqueia).
-- Denúncia pública de uso indevido; suspensão da empresa pelo administrador, com motivo registrado.
-- Dados de cada empresa isolados das demais; acesso por papel; registro das ações (auditoria).
-- Cartão nunca passa pelo nosso servidor; pagamento no Asaas.
-- Exportação dos dados a qualquer momento, mesmo sem assinatura; exclusão de conta pelo próprio usuário.
-- Cadastro não concluído apagado em 90 dias.
-- Sem assinatura, nada é apagado e o acesso fica pausado.
-- Plano em ciclo: aceite do compromisso registrado; cancelar no meio desliga só a renovação; pode religar
-  até o fim do Ciclo; teste grátis e última parcela paga cancelam na hora.
+23.2. Fica eleito o foro da comarca a que pertence Guaiçara/SP, ressalvado o direito do consumidor de propor ação no foro do seu domicílio, quando o CDC se aplicar.
