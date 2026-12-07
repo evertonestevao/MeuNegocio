@@ -1,3 +1,6 @@
+import { formatDate, todayInTimezone } from "@/lib/dates";
+import { activePlanHighlight } from "@/lib/planHighlight";
+import { PLAN_TIMEZONE } from "@/services/planService";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -35,6 +38,8 @@ const WATCHED_FIELDS: { key: string; label: string; money?: boolean }[] = [
   { key: "price_cents", label: "Preço", money: true },
   { key: "extra_seat_price_cents", label: "Membro extra", money: true },
   { key: "custom_text", label: "Texto livre" },
+  { key: "highlight_label", label: "Selo" },
+  { key: "highlight_until", label: "Selo válido até" },
   { key: "is_public", label: "Visibilidade (público)" },
 ];
 
@@ -141,6 +146,20 @@ export default async function PlansPage() {
                     <Badge variant="outline">Pagamento: {plan.payment_methods.map(paymentMethodLabel).join(", ")}</Badge>
                   </li>
                 </ul>
+                {plan.highlight_label ? (
+                  <p className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold tracking-wide text-sidebar-primary-foreground uppercase">
+                      {plan.highlight_label}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {plan.highlight_until
+                        ? activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE))
+                          ? `Selo até ${formatDate(plan.highlight_until)}`
+                          : `Selo vencido em ${formatDate(plan.highlight_until)}: não aparece mais`
+                        : "Selo sem prazo"}
+                    </span>
+                  </p>
+                ) : null}
                 {plan.custom_text ? <p className="text-sm text-muted-foreground">{plan.custom_text}</p> : null}
                 {plan.is_public ? null : (
                   <PlanAccessEditor planId={plan.id} emails={access.filter((entry) => entry.plan_id === plan.id).map((entry) => entry.email)} />

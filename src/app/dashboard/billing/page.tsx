@@ -16,6 +16,9 @@ import { AppError } from "@/lib/errors";
 import { createSupabaseBillingRepository } from "@/repositories/supabase/billingRepository";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { formatCents } from "@/lib/money";
+import { todayInTimezone } from "@/lib/dates";
+import { activePlanHighlight } from "@/lib/planHighlight";
+import { PLAN_TIMEZONE } from "@/services/planService";
 import { nextChargeNotice } from "@/features/billing/charge-notice";
 import { getActiveTenant } from "@/server/tenant";
 import {
@@ -245,7 +248,14 @@ export default async function BillingPage() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   {plan.name}
-                  {isCurrent ? <Badge>Atual</Badge> : plan.is_public ? null : <Badge variant="secondary">Exclusivo</Badge>}
+                  <span className="flex items-center gap-1.5">
+                    {activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE)) && !isCurrent ? (
+                      <span className="rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold tracking-wide text-sidebar-primary-foreground uppercase">
+                        {activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE))}
+                      </span>
+                    ) : null}
+                    {isCurrent ? <Badge>Atual</Badge> : plan.is_public ? null : <Badge variant="secondary">Exclusivo</Badge>}
+                  </span>
                 </CardTitle>
                 <CardDescription className="text-lg font-semibold text-foreground">
                   {formatPrice(plan)}

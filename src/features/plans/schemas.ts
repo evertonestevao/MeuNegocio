@@ -3,6 +3,7 @@ import { PLAN_FEATURES } from "@/config/planFeatures";
 import { PAYMENT_METHODS, DEFAULT_TRIAL_DAYS } from "@/config/paymentMethods";
 import { DEFAULT_TERM_PAYMENTS } from "@/config/planFeatures";
 import { parseMoneyToCents } from "@/lib/money";
+import { HIGHLIGHT_MAX_LENGTH } from "@/lib/planHighlight";
 
 /** Validação do formulário de planos: roda no navegador e de novo no servidor. */
 
@@ -24,6 +25,12 @@ const planFieldsSchema = z.object({
     .trim()
     .max(2000, "Use até 2000 caracteres no texto livre.")
     .transform((value) => value || null),
+  highlightLabel: z
+    .string()
+    .trim()
+    .max(HIGHLIGHT_MAX_LENGTH, `Use até ${HIGHLIGHT_MAX_LENGTH} caracteres no selo.`)
+    .transform((value) => value || null),
+  highlightUntil: z.union([z.iso.date({ error: "Informe uma data válida para o selo." }), z.literal("")]).transform((value) => value || null),
 });
 
 export const planCodeSchema = z
@@ -63,6 +70,8 @@ export interface PlanFormValues {
   extraSeatPriceCents: number;
   features: PlanFeatureValues;
   customText: string | null;
+  highlightLabel: string | null;
+  highlightUntil: string | null;
   paymentMethods: string[];
   trialDays: number;
   isPublic: boolean;
@@ -104,6 +113,8 @@ export function parsePlanForm(formData: FormData): PlanFormValues {
     priceCents: formData.get("price"),
     extraSeatPriceCents: formData.get("extraSeatPrice"),
     customText: formData.get("customText") ?? "",
+    highlightLabel: formData.get("highlightLabel") ?? "",
+    highlightUntil: formData.get("highlightUntil") ?? "",
   });
   const paymentMethods = PAYMENT_METHODS.filter((method) => formData.get(`method:${method.key}`) === "on").map((method) => method.key);
   if (paymentMethods.length === 0) {

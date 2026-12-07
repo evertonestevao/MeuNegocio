@@ -95,6 +95,10 @@ export interface Plan {
   extra_seat_price_cents: number;
   /** Texto livre do super admin, exibido na oferta do plano. */
   custom_text: string | null;
+  /** Selo de destaque ("Promocional"), até 24 caracteres; null sem selo. */
+  highlight_label?: string | null;
+  /** Último dia do selo (AAAA-MM-DD); null = sem prazo. O preço não muda com ele. */
+  highlight_until?: string | null;
   /** Meios de pagamento aceitos no checkout (credit_card, pix, boleto). Padrão: só cartão. */
   payment_methods: string[];
   /** Dias de teste grátis antes da 1ª cobrança. 0 = sem teste. Padrão 7. */

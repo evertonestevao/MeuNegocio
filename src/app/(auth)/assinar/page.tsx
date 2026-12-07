@@ -1,3 +1,5 @@
+import { activePlanHighlight } from "@/lib/planHighlight";
+import { PLAN_TIMEZONE } from "@/services/planService";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -9,7 +11,7 @@ import { getServerEnv } from "@/config/env";
 import { cycleSavingsCents, isNoChargePlan, planMonthlyCents, planOfferLines, planTermPayments, plansForSale } from "@/config/planFeatures";
 import { SubscribePanel } from "@/features/billing/components/subscribe-panel";
 import { SignupSteps } from "@/features/signup/components/signup-steps";
-import { formatDate } from "@/lib/dates";
+import { formatDate, todayInTimezone } from "@/lib/dates";
 import { AppError } from "@/lib/errors";
 import { TenantProvider } from "@/providers/tenant-provider";
 import { signOutAction } from "@/server/actions/auth";
@@ -64,6 +66,7 @@ export default async function SubscribePage() {
       included: planOfferLines(plan.features),
       exclusive: !plan.is_public,
       noCharge: isNoChargePlan(plan),
+      highlight: activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE)),
     }))
     .toSorted((a, b) => Number(a.interval === "year") - Number(b.interval === "year") || Number(b.exclusive) - Number(a.exclusive));
 

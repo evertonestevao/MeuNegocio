@@ -11,7 +11,7 @@ const FEATURES: PlanInput["features"] = {
   hours: false,
 };
 
-const INPUT: PlanInput = { customText: null, name: "Plus", priceCents: 5000, extraSeatPriceCents: 500, features: FEATURES, paymentMethods: ["credit_card"], trialDays: 7, isPublic: true, billingInterval: "month", termPayments: 12 };
+const INPUT: PlanInput = { customText: null, highlightLabel: null, highlightUntil: null, name: "Plus", priceCents: 5000, extraSeatPriceCents: 500, features: FEATURES, paymentMethods: ["credit_card"], trialDays: 7, isPublic: true, billingInterval: "month", termPayments: 12 };
 
 function makePlan(overrides: Partial<Plan> = {}): Plan {
   return {
@@ -290,5 +290,16 @@ describe("planService", () => {
       const repo = makeRepo(makePlan({ billing_interval: "year", term_payments: 3, price_cents: 1500, extra_seat_price_cents: 0 }));
       await expect(createPlanService(repo).update("p1", annual({ priceCents: 1000 }), "a")).rejects.toMatchObject({ message: expect.stringContaining("pelo menos R$") });
     });
+  });
+});
+
+describe("selo do plano", () => {
+  it("data do selo que já passou é recusada; sem texto, a data não importa", async () => {
+    const repo = makeRepo();
+    const service = createPlanService(repo);
+    await expect(service.create("plus", { ...INPUT, highlightLabel: "Promocional", highlightUntil: "2020-01-01" }, "actor")).rejects.toThrow("já passou");
+    await service.create("plus2", { ...INPUT, highlightLabel: null, highlightUntil: "2020-01-01" }, "actor");
+    await service.create("plus3", { ...INPUT, highlightLabel: "Promocional", highlightUntil: "2099-12-31" }, "actor");
+    expect(repo.save).toHaveBeenCalledTimes(2);
   });
 });

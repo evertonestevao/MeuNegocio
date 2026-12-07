@@ -1,5 +1,6 @@
 import { PLAN_FEATURES } from "@/config/planFeatures";
 import { formatCents } from "@/lib/money";
+import { todayInTimezone } from "@/lib/dates";
 import { PAYMENT_METHOD_KEYS } from "@/config/paymentMethods";
 import { AppError } from "@/lib/errors";
 import type { Plan, PlanAccessEntry, PlanAuditEntry, PlanUsage } from "@/types/database";
@@ -16,6 +17,9 @@ export interface PlanInput {
   extraSeatPriceCents: number;
   features: Record<string, number | boolean | null>;
   customText: string | null;
+  /** Selo de destaque e o último dia dele (null = sem prazo). */
+  highlightLabel: string | null;
+  highlightUntil: string | null;
   paymentMethods: string[];
   trialDays: number;
   /** false = plano privado, visível só para os e-mails liberados. */
@@ -25,6 +29,9 @@ export interface PlanInput {
   /** Parcelas do ciclo do anual (1 a 12). Definido na criação; na edição vale o do plano. */
   termPayments: number;
 }
+
+/** O selo vale pelo calendário de Brasília (plataforma). */
+export const PLAN_TIMEZONE = "America/Sao_Paulo";
 
 /** Menor valor de uma cobrança no cartão do Asaas. */
 export const MIN_INSTALLMENT_CENTS = 500;
@@ -159,6 +166,10 @@ export function createPlanService(repo: PlanRepository) {
     }
     if (!Number.isInteger(input.trialDays) || input.trialDays < 0 || input.trialDays > 90) {
       throw new AppError("validation_error", "Dias de teste: use um número de 0 a 90");
+    }
+    // Selo com data que já passou nem chegaria a aparecer.
+    if (input.highlightLabel && input.highlightUntil && input.highlightUntil < todayInTimezone(PLAN_TIMEZONE)) {
+      throw new AppError("validation_error", "A data do selo já passou: escolha hoje ou um dia à frente, ou deixe vazia");
     }
   }
 

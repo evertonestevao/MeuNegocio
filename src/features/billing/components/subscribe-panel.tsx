@@ -30,6 +30,8 @@ export interface SubscribePlan {
   exclusive: boolean;
   /** Plano piloto: sem cobrança e sem gateway, ativado direto. */
   noCharge: boolean;
+  /** Selo de destaque em vigor ("Promocional"); null sem selo. */
+  highlight?: string | null;
 }
 
 /** Data da 1ª cobrança (DD/MM/AAAA) para um teste de `trialDays` dias a partir de hoje. */
@@ -101,6 +103,11 @@ export function SubscribePanel({
               onClick={() => setSelected(option.id)}
               className={`flex flex-col gap-1 rounded-2xl border-2 bg-card p-4 text-left transition-colors ${on ? "border-primary" : "border-border hover:border-primary/50"}`}
             >
+              {option.highlight ? (
+                <span className="w-fit rounded-full bg-sidebar-primary px-2.5 py-0.5 text-xs font-bold tracking-wide text-sidebar-primary-foreground uppercase">
+                  {option.highlight}
+                </span>
+              ) : null}
               <span className="flex items-center justify-between gap-2">
                 <span className="font-heading text-lg font-bold">{option.name}</span>
                 {option.exclusive ? (

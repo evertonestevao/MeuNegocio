@@ -1,5 +1,6 @@
 "use client";
 
+import { HIGHLIGHT_MAX_LENGTH } from "@/lib/planHighlight";
 import { startTransition, useActionState, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -156,6 +157,23 @@ export function PlanForm({ plan, action, submitLabel, onSaved }: { plan?: Plan; 
           className="border-input min-h-20 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
         />
       </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id={`${idPrefix}-highlight`}
+          label="Selo (opcional)"
+          hint={`Destaque curto no cartão do plano, como "Promocional" ou "Oferta de lançamento". Até ${HIGHLIGHT_MAX_LENGTH} caracteres.`}
+        >
+          <Input id={`${idPrefix}-highlight`} name="highlightLabel" maxLength={HIGHLIGHT_MAX_LENGTH} defaultValue={plan?.highlight_label ?? ""} />
+        </Field>
+        <Field
+          id={`${idPrefix}-highlight-until`}
+          label="Selo válido até (opcional)"
+          hint="No dia seguinte o selo some sozinho; o preço não muda. Só anuncie promoção que tenha prazo de verdade."
+        >
+          <Input id={`${idPrefix}-highlight-until`} name="highlightUntil" type="date" defaultValue={plan?.highlight_until ?? ""} />
+        </Field>
+      </div>
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="isPrivate" defaultChecked={plan ? !plan.is_public : false} className="mt-0.5 size-4" />
