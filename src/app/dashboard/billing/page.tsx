@@ -16,6 +16,7 @@ import { AppError } from "@/lib/errors";
 import { createSupabaseBillingRepository } from "@/repositories/supabase/billingRepository";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { formatCents } from "@/lib/money";
+import { PLAN_HIGHLIGHT_UI_CARD, PlanHighlightBadge } from "@/features/billing/components/plan-highlight-badge";
 import { todayInTimezone } from "@/lib/dates";
 import { activePlanHighlight } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
@@ -243,19 +244,15 @@ export default async function BillingPage() {
         {plansToShow.map((plan) => {
           // No teste grátis, o plano em teste ainda pode ser assinado.
           const isCurrent = currentPlan?.id === plan.id && !inTrial;
+          // Selo em vigor, menos no plano que a empresa já tem.
+          const highlight = isCurrent ? null : activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE));
           return (
-            <Card key={plan.id} className={isCurrent ? "border-primary" : undefined}>
+            <Card key={plan.id} className={isCurrent ? "border-primary" : highlight ? PLAN_HIGHLIGHT_UI_CARD : undefined}>
+              {highlight ? <PlanHighlightBadge label={highlight} className="left-5" /> : null}
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   {plan.name}
-                  <span className="flex items-center gap-1.5">
-                    {activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE)) && !isCurrent ? (
-                      <span className="rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold tracking-wide text-sidebar-primary-foreground uppercase">
-                        {activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE))}
-                      </span>
-                    ) : null}
-                    {isCurrent ? <Badge>Atual</Badge> : plan.is_public ? null : <Badge variant="secondary">Exclusivo</Badge>}
-                  </span>
+                  {isCurrent ? <Badge>Atual</Badge> : plan.is_public ? null : <Badge variant="secondary">Exclusivo</Badge>}
                 </CardTitle>
                 <CardDescription className="text-lg font-semibold text-foreground">
                   {formatPrice(plan)}

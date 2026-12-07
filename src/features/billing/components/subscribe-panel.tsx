@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAN_HIGHLIGHT_CARD, PlanHighlightBadge } from "./plan-highlight-badge";
 import { startTransition, useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
@@ -101,13 +102,9 @@ export function SubscribePanel({
               role="radio"
               aria-checked={on}
               onClick={() => setSelected(option.id)}
-              className={`flex flex-col gap-1 rounded-2xl border-2 bg-card p-4 text-left transition-colors ${on ? "border-primary" : "border-border hover:border-primary/50"}`}
+              className={`relative flex flex-col gap-1 rounded-2xl border-2 bg-card p-4 text-left transition-colors ${option.highlight ? `${PLAN_HIGHLIGHT_CARD} pt-5` : ""} ${on ? "border-primary" : option.highlight ? "hover:border-primary/50" : "border-border hover:border-primary/50"}`}
             >
-              {option.highlight ? (
-                <span className="w-fit rounded-full bg-sidebar-primary px-2.5 py-0.5 text-xs font-bold tracking-wide text-sidebar-primary-foreground uppercase">
-                  {option.highlight}
-                </span>
-              ) : null}
+              {option.highlight ? <PlanHighlightBadge label={option.highlight} /> : null}
               <span className="flex items-center justify-between gap-2">
                 <span className="font-heading text-lg font-bold">{option.name}</span>
                 {option.exclusive ? (
