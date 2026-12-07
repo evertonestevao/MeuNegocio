@@ -10,6 +10,7 @@ import { commitmentAgreement } from "@/features/billing/commitment";
 import { formatDate } from "@/lib/dates";
 import { termRenewalLabel } from "@/config/planFeatures";
 import { formatCents } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { activateFakePlanAction, activatePilotPlanAction, checkoutAction, startTrialAction } from "@/server/actions/billing";
 import type { ActionState } from "@/server/actions/action-state";
 
@@ -104,10 +105,22 @@ export function SubscribePanel({
               role="radio"
               aria-checked={on}
               onClick={() => setSelected(option.id)}
-              className={`relative flex flex-col gap-1 rounded-2xl border-2 bg-card p-4 text-left transition-colors ${option.highlight ? `${PLAN_HIGHLIGHT_CARD} pt-5` : ""} ${on ? "border-primary" : option.highlight ? "hover:border-primary/50" : "border-border hover:border-primary/50"}`}
+              className={cn(
+                "relative flex flex-col gap-1 rounded-2xl border-2 border-border bg-card p-4 text-left transition-colors hover:border-primary/50",
+                option.highlight && `${PLAN_HIGHLIGHT_CARD} pt-5`,
+                // O escolhido sempre se vê, inclusive no cartão com selo: borda azul, contorno e a marca.
+                on && "border-primary ring-3 ring-primary/20 hover:border-primary",
+              )}
             >
               {option.highlight ? <PlanHighlightBadge label={option.highlight} /> : null}
-              <span className="flex items-center justify-between gap-2">
+              {on ? (
+                <span className="absolute top-3 right-3 z-10 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                  <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                  <span className="sr-only">Plano escolhido</span>
+                </span>
+              ) : null}
+              {/* Espaço para a marca de escolhido no canto, sem cobrir o selo "Economize". */}
+              <span className={cn("flex items-center justify-between gap-2", on && "pr-8")}>
                 <span className="font-heading text-lg font-bold">{option.name}</span>
                 {option.exclusive ? (
                   <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">Exclusivo para você</span>
