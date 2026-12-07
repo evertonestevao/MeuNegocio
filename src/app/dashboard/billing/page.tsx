@@ -16,9 +16,9 @@ import { AppError } from "@/lib/errors";
 import { createSupabaseBillingRepository } from "@/repositories/supabase/billingRepository";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { formatCents } from "@/lib/money";
-import { PLAN_HIGHLIGHT_UI_CARD, PlanHighlightBadge } from "@/features/billing/components/plan-highlight-badge";
+import { PLAN_HIGHLIGHT_UI_CARD, PlanAvailability, PlanHighlightBadge } from "@/features/billing/components/plan-highlight-badge";
 import { todayInTimezone } from "@/lib/dates";
-import { activePlanHighlight, isPlanOnSale } from "@/lib/planHighlight";
+import { activePlanHighlight, isPlanOnSale, planAvailabilityNotice } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
 import { nextChargeNotice } from "@/features/billing/charge-notice";
 import { getActiveTenant } from "@/server/tenant";
@@ -248,6 +248,7 @@ export default async function BillingPage() {
           const isCurrent = currentPlan?.id === plan.id && !inTrial;
           // Selo em vigor, menos no plano que a empresa já tem.
           const highlight = isCurrent ? null : activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE));
+          const availability = isCurrent ? null : planAvailabilityNotice(plan, todayInTimezone(PLAN_TIMEZONE));
           return (
             <Card key={plan.id} className={isCurrent ? "border-primary" : highlight ? PLAN_HIGHLIGHT_UI_CARD : undefined}>
               {highlight ? <PlanHighlightBadge label={highlight} className="left-5" /> : null}
@@ -264,6 +265,7 @@ export default async function BillingPage() {
                       {planTermPayments(plan)} meses; renova sozinho ao fim do ciclo.
                     </span>
                   ) : null}
+                  {availability ? <PlanAvailability notice={availability} className="mt-1.5" /> : null}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">

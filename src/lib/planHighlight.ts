@@ -38,3 +38,20 @@ export function activePlanHighlight(plan: OfferFields, today: string): string | 
   if (until && until < today) return null;
   return label;
 }
+
+/**
+ * Aviso para o cliente de até quando o plano está à venda, só quando há fim de venda. Nos últimos dias
+ * o texto fica mais forte. A data é a do cadastro: urgência de verdade, não inventada.
+ */
+export function planAvailabilityNotice(
+  plan: Pick<OfferFields, "sale_ends_on">,
+  today: string,
+): { text: string; urgent: boolean } | null {
+  if (!plan.sale_ends_on || plan.sale_ends_on < today) return null;
+  const [, month, day] = plan.sale_ends_on.split("-");
+  const date = `${day}/${month}`;
+  const daysLeft = Math.round((Date.parse(`${plan.sale_ends_on}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) + 1;
+  if (daysLeft <= 1) return { text: "Último dia para assinar", urgent: true };
+  if (daysLeft <= 3) return { text: `Últimos ${daysLeft} dias: até ${date}`, urgent: true };
+  return { text: `Disponível até ${date}`, urgent: false };
+}

@@ -1,4 +1,4 @@
-import { activePlanHighlight, isPlanOnSale } from "@/lib/planHighlight";
+import { activePlanHighlight, isPlanOnSale, planAvailabilityNotice } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -68,6 +68,7 @@ export default async function SubscribePage() {
       exclusive: !plan.is_public,
       noCharge: isNoChargePlan(plan),
       highlight: activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE)),
+      availability: planAvailabilityNotice(plan, todayInTimezone(PLAN_TIMEZONE)),
     }))
     .toSorted((a, b) => Number(a.interval === "year") - Number(b.interval === "year") || Number(b.exclusive) - Number(a.exclusive));
 

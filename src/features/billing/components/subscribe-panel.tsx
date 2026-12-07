@@ -1,6 +1,6 @@
 "use client";
 
-import { PLAN_HIGHLIGHT_CARD, PlanHighlightBadge } from "./plan-highlight-badge";
+import { PLAN_HIGHLIGHT_CARD, PlanAvailability, PlanHighlightBadge } from "./plan-highlight-badge";
 import { startTransition, useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ShieldCheck } from "lucide-react";
@@ -33,6 +33,8 @@ export interface SubscribePlan {
   noCharge: boolean;
   /** Selo de destaque em vigor ("Promocional"); null sem selo. */
   highlight?: string | null;
+  /** Até quando o plano está à venda ("Disponível até 26/12"); null sem fim de venda. */
+  availability?: { text: string; urgent: boolean } | null;
 }
 
 /** Data da 1ª cobrança (DD/MM/AAAA) para um teste de `trialDays` dias a partir de hoje. */
@@ -130,6 +132,7 @@ export function SubscribePanel({
                   ? `${option.termPayments}x de ${formatCents(option.monthlyCents)}/mês no cartão. Compromisso de ${option.termPayments} meses; renova sozinho${option.termPayments === 12 ? "" : ` ${termRenewalLabel(option.termPayments)}`}.`
                   : "Cobrança todo mês. Cancele quando quiser."}
               </span>
+              {option.availability ? <PlanAvailability notice={option.availability} className="mt-1" /> : null}
             </button>
           );
         })}

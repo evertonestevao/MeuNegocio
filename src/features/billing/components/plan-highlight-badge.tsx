@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Clock, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,3 +24,19 @@ export const PLAN_HIGHLIGHT_CARD = "border-sidebar-primary/70 bg-gradient-to-b f
 
 /** O mesmo destaque para o Card (que tem contorno por ring, não borda), com espaço para a etiqueta. */
 export const PLAN_HIGHLIGHT_UI_CARD = "relative overflow-visible pt-8 ring-2 ring-sidebar-primary/70 bg-gradient-to-b from-sidebar-primary/10 to-card";
+
+/** "Disponível até 26/12", com o relógio; nos últimos dias, em destaque. */
+export function PlanAvailability({ notice, className }: { notice: { text: string; urgent: boolean }; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center gap-1 text-xs font-semibold",
+        notice.urgent ? "rounded-full bg-destructive/10 px-2 py-0.5 text-destructive" : "text-warning",
+        className,
+      )}
+    >
+      <Clock className="size-3.5" aria-hidden />
+      {notice.text}
+    </span>
+  );
+}

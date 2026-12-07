@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activePlanHighlight, isPlanOnSale, planSaleStatus } from "./planHighlight";
+import { activePlanHighlight, isPlanOnSale, planAvailabilityNotice, planSaleStatus } from "./planHighlight";
 
 describe("selo do plano", () => {
   it("sem data, aparece sempre", () => {
@@ -42,5 +42,22 @@ describe("período de venda do plano", () => {
     expect(isPlanOnSale({}, "2026-12-07")).toBe(true);
     expect(isPlanOnSale({ sale_ends_on: "2026-12-31" }, "2026-01-01")).toBe(true);
     expect(isPlanOnSale({ sale_starts_on: "2027-01-01" }, "2026-12-31")).toBe(false);
+  });
+});
+
+describe("aviso de disponibilidade", () => {
+  const natal = { sale_ends_on: "2026-12-26" };
+
+  it("com fim de venda, diz até quando; nos últimos dias, mais forte", () => {
+    expect(planAvailabilityNotice(natal, "2026-12-07")).toEqual({ text: "Disponível até 26/12", urgent: false });
+    expect(planAvailabilityNotice(natal, "2026-12-23")).toEqual({ text: "Disponível até 26/12", urgent: false });
+    expect(planAvailabilityNotice(natal, "2026-12-24")).toEqual({ text: "Últimos 3 dias: até 26/12", urgent: true });
+    expect(planAvailabilityNotice(natal, "2026-12-25")).toEqual({ text: "Últimos 2 dias: até 26/12", urgent: true });
+    expect(planAvailabilityNotice(natal, "2026-12-26")).toEqual({ text: "Último dia para assinar", urgent: true });
+  });
+
+  it("sem fim de venda, ou depois dele, nada", () => {
+    expect(planAvailabilityNotice({}, "2026-12-07")).toBeNull();
+    expect(planAvailabilityNotice(natal, "2026-12-27")).toBeNull();
   });
 });
