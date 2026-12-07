@@ -1,5 +1,5 @@
 import { formatDate, todayInTimezone } from "@/lib/dates";
-import { activePlanHighlight } from "@/lib/planHighlight";
+import { activePlanHighlight, highlightLastDay, planSaleStatus } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -40,8 +40,19 @@ const WATCHED_FIELDS: { key: string; label: string; money?: boolean }[] = [
   { key: "custom_text", label: "Texto livre" },
   { key: "highlight_label", label: "Selo" },
   { key: "highlight_until", label: "Selo válido até" },
+  { key: "sale_starts_on", label: "À venda a partir de" },
+  { key: "sale_ends_on", label: "À venda até" },
   { key: "is_public", label: "Visibilidade (público)" },
 ];
+
+/** Situação do período de venda, em uma linha. */
+function saleStatusText(plan: { sale_starts_on?: string | null; sale_ends_on?: string | null }, today: string): string {
+  const status = planSaleStatus(plan, today);
+  const until = plan.sale_ends_on ? ` até ${formatDate(plan.sale_ends_on)}` : "";
+  if (status === "upcoming") return `Começa a ser vendido em ${formatDate(plan.sale_starts_on)}${until}`;
+  if (status === "ended") return `Fora de venda desde ${formatDate(plan.sale_ends_on)}: não aparece mais para novas assinaturas`;
+  return `À venda${until || " sem data para acabar"}`;
+}
 
 function display(value: unknown, money?: boolean): string {
   if (value === null || value === undefined) return "vazio";
@@ -146,16 +157,21 @@ export default async function PlansPage() {
                     <Badge variant="outline">Pagamento: {plan.payment_methods.map(paymentMethodLabel).join(", ")}</Badge>
                   </li>
                 </ul>
+                {plan.sale_starts_on || plan.sale_ends_on ? (
+                  <p className={`text-sm ${planSaleStatus(plan, todayInTimezone(PLAN_TIMEZONE)) === "on_sale" ? "text-success" : "text-muted-foreground"}`}>
+                    {saleStatusText(plan, todayInTimezone(PLAN_TIMEZONE))}
+                  </p>
+                ) : null}
                 {plan.highlight_label ? (
                   <p className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold tracking-wide text-sidebar-primary-foreground uppercase">
                       {plan.highlight_label}
                     </span>
                     <span className="text-muted-foreground">
-                      {plan.highlight_until
+                      {highlightLastDay(plan)
                         ? activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE))
-                          ? `Selo até ${formatDate(plan.highlight_until)}`
-                          : `Selo vencido em ${formatDate(plan.highlight_until)}: não aparece mais`
+                          ? `Selo até ${formatDate(highlightLastDay(plan))}`
+                          : `Selo vencido em ${formatDate(highlightLastDay(plan))}: não aparece mais`
                         : "Selo sem prazo"}
                     </span>
                   </p>

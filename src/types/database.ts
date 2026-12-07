@@ -97,8 +97,11 @@ export interface Plan {
   custom_text: string | null;
   /** Selo de destaque ("Promocional"), até 24 caracteres; null sem selo. */
   highlight_label?: string | null;
-  /** Último dia do selo (AAAA-MM-DD); null = sem prazo. O preço não muda com ele. */
+  /** Último dia do selo (AAAA-MM-DD); null = vale até o fim da venda, ou sem prazo. O preço não muda com ele. */
   highlight_until?: string | null;
+  /** Período de venda (AAAA-MM-DD, Brasília): fora dele o plano some da oferta; quem já assina segue. */
+  sale_starts_on?: string | null;
+  sale_ends_on?: string | null;
   /** Meios de pagamento aceitos no checkout (credit_card, pix, boleto). Padrão: só cartão. */
   payment_methods: string[];
   /** Dias de teste grátis antes da 1ª cobrança. 0 = sem teste. Padrão 7. */

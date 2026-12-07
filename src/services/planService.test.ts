@@ -11,7 +11,7 @@ const FEATURES: PlanInput["features"] = {
   hours: false,
 };
 
-const INPUT: PlanInput = { customText: null, highlightLabel: null, highlightUntil: null, name: "Plus", priceCents: 5000, extraSeatPriceCents: 500, features: FEATURES, paymentMethods: ["credit_card"], trialDays: 7, isPublic: true, billingInterval: "month", termPayments: 12 };
+const INPUT: PlanInput = { customText: null, highlightLabel: null, highlightUntil: null, saleStartsOn: null, saleEndsOn: null, name: "Plus", priceCents: 5000, extraSeatPriceCents: 500, features: FEATURES, paymentMethods: ["credit_card"], trialDays: 7, isPublic: true, billingInterval: "month", termPayments: 12 };
 
 function makePlan(overrides: Partial<Plan> = {}): Plan {
   return {
@@ -301,5 +301,16 @@ describe("selo do plano", () => {
     await service.create("plus2", { ...INPUT, highlightLabel: null, highlightUntil: "2020-01-01" }, "actor");
     await service.create("plus3", { ...INPUT, highlightLabel: "Promocional", highlightUntil: "2099-12-31" }, "actor");
     expect(repo.save).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("período de venda do plano", () => {
+  it("fim antes do início, ou fim já passado, é recusado", async () => {
+    const repo = makeRepo();
+    const service = createPlanService(repo);
+    await expect(service.create("natal", { ...INPUT, saleStartsOn: "2099-12-25", saleEndsOn: "2099-12-20" }, "actor")).rejects.toThrow("mesmo dia ou depois");
+    await expect(service.create("natal2", { ...INPUT, saleEndsOn: "2020-01-01" }, "actor")).rejects.toThrow("Desativar");
+    await service.create("natal3", { ...INPUT, saleStartsOn: "2020-01-01", saleEndsOn: "2099-12-25" }, "actor");
+    expect(repo.save).toHaveBeenCalledTimes(1);
   });
 });

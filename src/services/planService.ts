@@ -20,6 +20,9 @@ export interface PlanInput {
   /** Selo de destaque e o último dia dele (null = sem prazo). */
   highlightLabel: string | null;
   highlightUntil: string | null;
+  /** Período de venda: fora dele o plano some da oferta para novas assinaturas. */
+  saleStartsOn: string | null;
+  saleEndsOn: string | null;
   paymentMethods: string[];
   trialDays: number;
   /** false = plano privado, visível só para os e-mails liberados. */
@@ -167,9 +170,17 @@ export function createPlanService(repo: PlanRepository) {
     if (!Number.isInteger(input.trialDays) || input.trialDays < 0 || input.trialDays > 90) {
       throw new AppError("validation_error", "Dias de teste: use um número de 0 a 90");
     }
+    const today = todayInTimezone(PLAN_TIMEZONE);
     // Selo com data que já passou nem chegaria a aparecer.
-    if (input.highlightLabel && input.highlightUntil && input.highlightUntil < todayInTimezone(PLAN_TIMEZONE)) {
+    if (input.highlightLabel && input.highlightUntil && input.highlightUntil < today) {
       throw new AppError("validation_error", "A data do selo já passou: escolha hoje ou um dia à frente, ou deixe vazia");
+    }
+    if (input.saleStartsOn && input.saleEndsOn && input.saleEndsOn < input.saleStartsOn) {
+      throw new AppError("validation_error", "O fim da venda precisa ser no mesmo dia ou depois do início");
+    }
+    // Para tirar o plano do ar agora, existe "Desativar"; um fim já passado é engano de data.
+    if (input.saleEndsOn && input.saleEndsOn < today) {
+      throw new AppError("validation_error", "O fim da venda já passou: escolha hoje ou um dia à frente. Para tirar o plano do ar agora, use Desativar");
     }
   }
 

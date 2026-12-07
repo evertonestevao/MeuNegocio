@@ -169,9 +169,23 @@ export function PlanForm({ plan, action, submitLabel, onSaved }: { plan?: Plan; 
         <Field
           id={`${idPrefix}-highlight-until`}
           label="Selo válido até (opcional)"
-          hint="No dia seguinte o selo some sozinho; o preço não muda. Só anuncie promoção que tenha prazo de verdade."
+          hint="No dia seguinte o selo some sozinho; o preço não muda. Vazio: vale até o fim da venda (se houver). Só anuncie promoção que tenha prazo de verdade."
         >
           <Input id={`${idPrefix}-highlight-until`} name="highlightUntil" type="date" defaultValue={plan?.highlight_until ?? ""} />
+        </Field>
+        <Field
+          id={`${idPrefix}-sale-starts`}
+          label="À venda a partir de (opcional)"
+          hint="Antes desse dia o plano não aparece para ninguém. Bom para deixar uma campanha pronta."
+        >
+          <Input id={`${idPrefix}-sale-starts`} name="saleStartsOn" type="date" defaultValue={plan?.sale_starts_on ?? ""} />
+        </Field>
+        <Field
+          id={`${idPrefix}-sale-ends`}
+          label="À venda até (opcional)"
+          hint="No dia seguinte o plano sai do ar sozinho. Quem já assinou segue normal, com o preço contratado."
+        >
+          <Input id={`${idPrefix}-sale-ends`} name="saleEndsOn" type="date" defaultValue={plan?.sale_ends_on ?? ""} />
         </Field>
       </div>
 

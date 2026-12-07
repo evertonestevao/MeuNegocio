@@ -18,7 +18,7 @@ import { getSupabaseServerClient } from "@/server/supabase-server";
 import { formatCents } from "@/lib/money";
 import { PLAN_HIGHLIGHT_UI_CARD, PlanHighlightBadge } from "@/features/billing/components/plan-highlight-badge";
 import { todayInTimezone } from "@/lib/dates";
-import { activePlanHighlight } from "@/lib/planHighlight";
+import { activePlanHighlight, isPlanOnSale } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
 import { nextChargeNotice } from "@/features/billing/charge-notice";
 import { getActiveTenant } from "@/server/tenant";
@@ -121,13 +121,15 @@ export default async function BillingPage() {
           planName: subscribedPlan.name,
         }
       : null;
+  // Só o que está no período de venda (calendário de Brasília) é oferecido para assinar ou trocar.
+  const onSale = plansForSale(plans).filter((plan) => isPlanOnSale(plan, todayInTimezone(PLAN_TIMEZONE)));
   const plansToShow =
     switchMode && subscribedPlan && subscription
-      ? switchablePlans(subscribedPlan, planMonthlyCents(subscribedPlan, subscription.contracted_price_cents), plansForSale(plans))
+      ? switchablePlans(subscribedPlan, planMonthlyCents(subscribedPlan, subscription.contracted_price_cents), onSale)
       : inPilot || endingAtTermEnd
         ? // Renovação desligada: as parcelas do ciclo ainda correm; outra assinatura cobraria em dobro.
           []
-        : plansForSale(plans).filter((plan) => !isNoChargePlan(plan));
+        : onSale.filter((plan) => !isNoChargePlan(plan));
 
   return (
     <div className="flex flex-col gap-6">

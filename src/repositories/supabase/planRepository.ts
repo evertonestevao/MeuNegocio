@@ -54,11 +54,13 @@ export function createSupabasePlanRepository(client: SupabaseClient): PlanReposi
         p_actor: actorId,
       });
       if (error) fail(error);
-      // O selo é gravado logo depois, com o próprio histórico (só registra se mudou).
-      const { data: highlighted, error: highlightError } = await client.rpc("admin_set_plan_highlight", {
+      // Selo e período de venda são gravados logo depois, com o próprio histórico (só registra se mudou).
+      const { data: highlighted, error: highlightError } = await client.rpc("admin_set_plan_offer", {
         p_plan_id: (data as Plan).id,
         p_label: input.highlightLabel,
         p_until: input.highlightUntil,
+        p_sale_starts_on: input.saleStartsOn,
+        p_sale_ends_on: input.saleEndsOn,
         p_actor: actorId,
       });
       if (highlightError) fail(highlightError);

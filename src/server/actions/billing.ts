@@ -3,6 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { todayInTimezone } from "@/lib/dates";
+import { isPlanOnSale } from "@/lib/planHighlight";
+import { PLAN_TIMEZONE } from "@/services/planService";
 import { revalidatePath } from "next/cache";
 import { getPaymentGateway } from "@/adapters/payment";
 import { getServerEnv } from "@/config/env";
@@ -36,6 +39,16 @@ async function requireOwner(companyId: string) {
   }
 }
 
+/**
+ * Plano fora do período de venda não é assinado nem escolhido na troca, mesmo que a tela esteja aberta
+ * desde antes ou alguém mande o id na mão. Quem já assina não passa por aqui.
+ */
+function requireOnSale(plan: { sale_starts_on?: string | null; sale_ends_on?: string | null }): void {
+  if (!isPlanOnSale(plan, todayInTimezone(PLAN_TIMEZONE))) {
+    throw new AppError("conflict", "Este plano não está à venda agora. Escolha outro plano.");
+  }
+}
+
 export async function checkoutAction(
   _prev: ActionState | undefined,
   formData: FormData,
@@ -63,6 +76,7 @@ export async function checkoutAction(
     if (!plan) {
       throw new AppError("not_found", "Plano não encontrado");
     }
+    requireOnSale(plan);
 
     // Plano piloto não passa pelo gateway: ativa pela tela de assinar, e só para quem foi liberado.
     if (isNoChargePlan(plan)) {
@@ -145,6 +159,7 @@ export async function activatePilotPlanAction(
     const client = await getSupabaseServerClient();
     const [{ data: userData }, plan] = await Promise.all([client.auth.getUser(), createSupabaseBillingRepository(client).getPlanById(planId)]);
     if (!userData.user) throw new AppError("unauthorized", "Sessão expirada");
+    if (plan) requireOnSale(plan);
 
     const service = createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient()));
     const subscription = await service.activatePilot(companyId, plan, userData.user.id);
@@ -176,6 +191,7 @@ export async function scheduleSwitchAction(
     const userRepo = createSupabaseBillingRepository(await getSupabaseServerClient());
     const target = await userRepo.getPlanById(planId);
     if (!target) throw new AppError("not_found", "Plano não encontrado");
+    requireOnSale(target);
     const commitmentMonths = planTermPayments(target) > 1 ? planTermPayments(target) : null;
     if (commitmentMonths && formData.get("commitment") !== "1") {
       throw new AppError("validation_error", `Confirme que entendeu o compromisso de ${commitmentMonths} meses do plano.`);
@@ -238,6 +254,7 @@ export async function activateFakePlanAction(
     if (!plan) {
       throw new AppError("not_found", "Plano não encontrado");
     }
+    requireOnSale(plan);
     await linkCompanyAtCheckout(companyId, planId);
     // Teste com cartão simulado: em teste até o sétimo dia, quando o gateway cobraria.
     const trial = formData.get("trial") === "1" && (await getCompanyAccess(companyId)).trialAvailable ? trialEndsAt() : null;

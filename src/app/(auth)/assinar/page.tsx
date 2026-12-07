@@ -1,4 +1,4 @@
-import { activePlanHighlight } from "@/lib/planHighlight";
+import { activePlanHighlight, isPlanOnSale } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -47,7 +47,8 @@ export default async function SubscribePage() {
 
   const { data, error } = await client.from("plans").select("*").is("deleted_at", null).eq("is_active", true);
   if (error) throw new AppError("internal_error", "Falha ao listar planos", error);
-  const forSale = plansForSale((data ?? []) as Plan[]);
+  // Fora do período de venda o plano não aparece (calendário de Brasília).
+  const forSale = plansForSale((data ?? []) as Plan[]).filter((plan) => isPlanOnSale(plan, todayInTimezone(PLAN_TIMEZONE)));
   // O que o banco devolve já respeita a visibilidade: plano privado só chega para quem foi liberado.
   // A oferta de referência (destaque, lista do que inclui, economia do anual) usa só os públicos.
   const publicForSale = forSale.filter((plan) => plan.is_public);

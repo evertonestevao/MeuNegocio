@@ -31,6 +31,8 @@ const planFieldsSchema = z.object({
     .max(HIGHLIGHT_MAX_LENGTH, `Use até ${HIGHLIGHT_MAX_LENGTH} caracteres no selo.`)
     .transform((value) => value || null),
   highlightUntil: z.union([z.iso.date({ error: "Informe uma data válida para o selo." }), z.literal("")]).transform((value) => value || null),
+  saleStartsOn: z.union([z.iso.date({ error: "Informe uma data válida para o início da venda." }), z.literal("")]).transform((value) => value || null),
+  saleEndsOn: z.union([z.iso.date({ error: "Informe uma data válida para o fim da venda." }), z.literal("")]).transform((value) => value || null),
 });
 
 export const planCodeSchema = z
@@ -72,6 +74,8 @@ export interface PlanFormValues {
   customText: string | null;
   highlightLabel: string | null;
   highlightUntil: string | null;
+  saleStartsOn: string | null;
+  saleEndsOn: string | null;
   paymentMethods: string[];
   trialDays: number;
   isPublic: boolean;
@@ -115,6 +119,8 @@ export function parsePlanForm(formData: FormData): PlanFormValues {
     customText: formData.get("customText") ?? "",
     highlightLabel: formData.get("highlightLabel") ?? "",
     highlightUntil: formData.get("highlightUntil") ?? "",
+    saleStartsOn: formData.get("saleStartsOn") ?? "",
+    saleEndsOn: formData.get("saleEndsOn") ?? "",
   });
   const paymentMethods = PAYMENT_METHODS.filter((method) => formData.get(`method:${method.key}`) === "on").map((method) => method.key);
   if (paymentMethods.length === 0) {
