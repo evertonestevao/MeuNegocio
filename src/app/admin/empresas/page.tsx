@@ -65,6 +65,7 @@ export default async function CompaniesAdminPage({ searchParams }: { searchParam
                   {(filter === "testes-terminando" || filter === "em-teste") && company.trialEndsAt ? (
                     <Badge variant="outline">Teste acaba em {formatDate(company.trialEndsAt)}</Badge>
                   ) : null}
+                  {company.courtesyEndsOn ? <Badge variant="outline">Cortesia até {formatDate(company.courtesyEndsOn)}</Badge> : null}
                   {company.suspended_at ? <Badge variant="destructive">Suspensa</Badge> : null}
                   {flags[company.id]?.lastCheck && flags[company.id].lastCheck!.result !== "match" ? (
                     <Badge variant={CNPJ_RESULT_LABEL[flags[company.id].lastCheck!.result].tone}>{CNPJ_RESULT_LABEL[flags[company.id].lastCheck!.result].label}</Badge>

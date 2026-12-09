@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminOverviewRaw } from "@/types/adminOverview";
-import { buildOverview, churnPercent, createAdminOverviewService, periodDelta } from "./adminOverviewService";
+import { buildOverview, churnPercent, createAdminOverviewService, periodDelta, withCourtesyAttention } from "./adminOverviewService";
 
 const RAW: AdminOverviewRaw = {
   generated_at: "2026-11-17T12:00:00Z",
@@ -103,5 +103,14 @@ describe("serviço", () => {
     const overview = await createAdminOverviewService({ get: async () => RAW }).get();
     expect(overview.generatedAt).toBe(RAW.generated_at);
     expect(overview.tiles).toHaveLength(6);
+  });
+});
+
+describe("cortesias no Precisa da sua atenção", () => {
+  it("entra só quando há cortesia acabando, com o link do filtro", () => {
+    expect(withCourtesyAttention([], 0)).toEqual([]);
+    expect(withCourtesyAttention([], 2)).toEqual([
+      expect.objectContaining({ key: "courtesies-ending", count: 2, href: "/admin/empresas?filtro=cortesias-terminando" }),
+    ]);
   });
 });

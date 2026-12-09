@@ -10,4 +10,4 @@ export interface PulseCompany {
 export type PulseSubscription = Pick<
   Subscription,
   "company_id" | "status" | "current_period_end" | "cancel_at_period_end" | "renews" | "gateway_provider"
-> & Partial<Pick<Subscription, "term_ends_at">> & { plan?: { name: string } | null };
+> & Partial<Pick<Subscription, "term_ends_at" | "is_courtesy">> & { plan?: { name: string } | null };

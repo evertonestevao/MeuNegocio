@@ -140,6 +140,15 @@ export function buildOverview(raw: AdminOverviewRaw): AdminOverview {
   return { generatedAt: raw.generated_at, tiles, attention };
 }
 
+/** Junta as cortesias que acabam em até 7 dias ao "Precisa da sua atenção" (a contagem vem da lista de empresas). */
+export function withCourtesyAttention(items: AttentionItem[], courtesiesEnding: number): AttentionItem[] {
+  if (courtesiesEnding <= 0) return items;
+  return [
+    ...items,
+    { key: "courtesies-ending", label: "Cortesias que terminam em até 7 dias", count: courtesiesEnding, href: "/admin/empresas?filtro=cortesias-terminando", tone: "info" },
+  ];
+}
+
 export function createAdminOverviewService(repo: AdminOverviewRepository) {
   return {
     async get(): Promise<AdminOverview> {

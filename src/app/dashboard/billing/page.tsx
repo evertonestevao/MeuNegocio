@@ -17,7 +17,7 @@ import { createSupabaseBillingRepository } from "@/repositories/supabase/billing
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { formatCents } from "@/lib/money";
 import { PLAN_HIGHLIGHT_UI_CARD, PlanAvailability, PlanHighlightBadge } from "@/features/billing/components/plan-highlight-badge";
-import { todayInTimezone } from "@/lib/dates";
+import { formatDate, todayInTimezone } from "@/lib/dates";
 import { activePlanHighlight, isPlanOnSale, planAvailabilityNotice } from "@/lib/planHighlight";
 import { PLAN_TIMEZONE } from "@/services/planService";
 import { nextChargeNotice } from "@/features/billing/charge-notice";
@@ -29,6 +29,8 @@ import {
   isCardlessTrial,
   isEndingAtTermEnd,
   isPilotSubscription,
+  isCourtesyWithDeadline,
+  courtesyLastDay,
   remainingInstallments,
 } from "@/services/billingService";
 import { permissionService } from "@/services/permissionService";
@@ -94,10 +96,12 @@ export default async function BillingPage() {
   const hasActiveSubscription =
     !inPilot && subscription != null && subscription.renews && ["trialing", "active", "past_due"].includes(subscription.status);
   const inTrial = isCardlessTrial(subscription) && hasPlanAccess(subscription!);
+  // Cortesia com prazo: grátis até o último dia; dá para escolher o plano pago antes.
+  const courtesyEndsOn = subscription && isCourtesyWithDeadline(subscription) && hasPlanAccess(subscription) ? courtesyLastDay(subscription.current_period_end!) : null;
   // Plano em ciclo com a renovação desligada: as parcelas seguem até o fim do ciclo.
   const endingAtTermEnd = subscription != null && isEndingAtTermEnd(subscription);
   const prepaidWithAccess =
-    subscription != null && !inTrial && !endingAtTermEnd && !subscription.renews && subscription.status !== "canceled" && hasPlanAccess(subscription);
+    subscription != null && !inTrial && !courtesyEndsOn && !endingAtTermEnd && !subscription.renews && subscription.status !== "canceled" && hasPlanAccess(subscription);
   const canceledWithAccess =
     subscription != null && subscription.status === "canceled" && hasPlanAccess(subscription);
 
@@ -147,6 +151,15 @@ export default async function BillingPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Sua empresa tem acesso liberado, sem cobrança e sem data para acabar. Quando ele terminar, você escolhe o plano na tela de
             assinar, e todos os seus dados continuam guardados.
+          </p>
+        ) : null}
+        {courtesyEndsOn ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Cortesia até {formatDate(courtesyEndsOn)}, sem cobrança. Depois disso, o acesso pausa até você escolher um plano, e os seus
+            dados continuam guardados.{" "}
+            <Link href="/assinar" className="font-medium text-primary hover:underline">
+              Escolher meu plano
+            </Link>
           </p>
         ) : null}
         {inTrial ? (

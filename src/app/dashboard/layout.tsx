@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import { CourtesyBanner } from "@/features/billing/components/courtesy-banner";
+import { COURTESY_BANNER_DAYS, courtesyDaysLeft } from "@/services/billingService";
 import { redirect } from "next/navigation";
 import { AppShell, SIDEBAR_COOKIE } from "@/components/app-shell/app-shell";
 import { NEW_COMPANY_MENU_ENABLED } from "@/config/features";
@@ -88,6 +90,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {demoProfile ? <DemoBanner profile={demoProfile} signupOpen={isSignupOpen()} /> : null}
         {access?.inCardlessTrial && access.trialEndsAt ? (
           <TrialBanner endsAt={access.trialEndsAt} canSubscribe={permissionService.canManageBilling(active.role)} />
+        ) : null}
+        {access?.courtesyEndsOn && courtesyDaysLeft(access.courtesyEndsOn) <= COURTESY_BANNER_DAYS ? (
+          <CourtesyBanner
+            endsOn={access.courtesyEndsOn}
+            daysLeft={courtesyDaysLeft(access.courtesyEndsOn)}
+            canSubscribe={permissionService.canManageBilling(active.role)}
+          />
         ) : null}
         {children}
       </AppShell>

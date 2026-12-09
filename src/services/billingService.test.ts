@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ExtraSeatsUpdate, NormalizedPaymentEvent } from "@/types/billing";
 import type { Plan, Subscription } from "@/types/database";
 import {
+  courtesyDaysLeft,
+  courtesyLastDay,
+  isCourtesyWithDeadline,
   addMonths,
   chargesEndDate,
   createBillingService,
@@ -73,6 +76,7 @@ function makeRepo(state: {
   subscriptions: Subscription[];
   members?: number;
   pendingInvites?: number;
+  usedCourtesyPlanIds?: string[];
 }): BillingRepository {
   return {
     async countActiveMembers() {
@@ -132,6 +136,15 @@ function makeRepo(state: {
       if (!row) throw new Error("pilot_not_found");
       Object.assign(row, { status: "canceled", current_period_end: new Date().toISOString(), renews: false, deleted_at: new Date().toISOString() });
       return { subscriptionId: row.id, planId: row.plan_id, removedEmails: [] };
+    },
+    async extendCourtesy({ companyId, days }) {
+      const row = state.subscriptions.find((s) => s.company_id === companyId && !s.deleted_at && s.is_courtesy);
+      if (!row) throw new Error("courtesy_not_found");
+      row.current_period_end = new Date(Date.parse(row.current_period_end!) + days * 86_400_000).toISOString();
+      return row;
+    },
+    async usedCourtesyPlanIds() {
+      return state.usedCourtesyPlanIds ?? [];
     },
     async ownerHasSubscriptionHistory(companyId) {
       // No teste há uma empresa só, então por-dono e por-empresa coincidem; a
@@ -767,7 +780,7 @@ describe("teste grátis", () => {
 
   it("sem assinatura, a empresa não tem acesso e ainda pode testar", async () => {
     const billing = createBillingService(makeRepo({ plans: plans(), subscriptions: [] }));
-    expect(await billing.getAccessState("company-1", NOW)).toEqual({ hasAccess: false, inCardlessTrial: false, trialEndsAt: null, trialAvailable: true });
+    expect(await billing.getAccessState("company-1", NOW)).toEqual({ hasAccess: false, inCardlessTrial: false, trialEndsAt: null, trialAvailable: true, courtesyEndsOn: null });
   });
 
   it("teste sem cartão: 7 dias do plano completo, sem gateway e sem renovar", async () => {
@@ -782,9 +795,9 @@ describe("teste grátis", () => {
       current_period_end: "2026-11-12T12:00:00.000Z",
     });
     expect(isCardlessTrial(trial)).toBe(true);
-    expect(await billing.getAccessState("company-1", NOW)).toMatchObject({ hasAccess: true, inCardlessTrial: true, trialEndsAt: "2026-11-12T12:00:00.000Z", trialAvailable: false });
+    expect(await billing.getAccessState("company-1", NOW)).toMatchObject({ hasAccess: true, inCardlessTrial: true, trialEndsAt: "2026-11-12T12:00:00.000Z", trialAvailable: false, courtesyEndsOn: null });
     // Depois do sétimo dia, perde o acesso e não ganha outro teste.
-    expect(await billing.getAccessState("company-1", new Date("2026-11-12T12:00:01Z"))).toMatchObject({ hasAccess: false, trialAvailable: false });
+    expect(await billing.getAccessState("company-1", new Date("2026-11-12T12:00:01Z"))).toMatchObject({ hasAccess: false, trialAvailable: false, courtesyEndsOn: null });
     await expect(billing.startCardlessTrial("company-1", NOW)).rejects.toMatchObject({ code: "conflict" });
   });
 
@@ -1191,3 +1204,68 @@ describe("withValidReference", () => {
   });
 });
 
+
+describe("cortesia com prazo", () => {
+  // Último dia 23/12: o banco grava a meia-noite de Brasília seguinte (24/12 03:00 UTC).
+  const end = "2026-12-24T03:00:00.000Z";
+  const courtesy = () =>
+    makeSubscription({
+      is_courtesy: true,
+      status: "active",
+      renews: false,
+      external_subscription_id: null,
+      external_customer_id: null,
+      gateway_provider: null,
+      contracted_price_cents: 0,
+      current_period_end: end,
+    });
+
+  it("reconhece a cortesia com prazo, e não a sem prazo nem a paga", () => {
+    expect(isCourtesyWithDeadline(courtesy())).toBe(true);
+    expect(isCourtesyWithDeadline(makeSubscription({ ...courtesy(), current_period_end: null, renews: true }))).toBe(false);
+    expect(isCourtesyWithDeadline(makeSubscription({ status: "active", renews: false, current_period_end: end }))).toBe(false);
+  });
+
+  it("o último dia é o dia anterior à meia-noite gravada, em Brasília", () => {
+    expect(courtesyLastDay(end)).toBe("2026-12-23");
+  });
+
+  it("dá acesso até o fim do último dia e pausa no dia seguinte", () => {
+    expect(hasPlanAccess(courtesy(), new Date("2026-12-24T02:59:00.000Z"))).toBe(true); // 23/12 23:59 em Brasília
+    expect(hasPlanAccess(courtesy(), new Date("2026-12-24T03:00:00.000Z"))).toBe(false);
+  });
+
+  it("conta os dias que faltam pelo calendário de Brasília", () => {
+    expect(courtesyDaysLeft("2026-12-23", new Date("2026-12-21T12:00:00.000Z"))).toBe(2);
+    expect(courtesyDaysLeft("2026-12-23", new Date("2026-12-23T23:00:00.000Z"))).toBe(0); // 20h em Brasília
+  });
+
+  it("informa o último dia no estado de acesso", async () => {
+    const service = createBillingService(makeRepo({ plans: [], subscriptions: [courtesy()] }));
+    const state = await service.getAccessState("company-1", new Date("2026-12-20T12:00:00.000Z"));
+    expect(state.hasAccess).toBe(true);
+    expect(state.courtesyEndsOn).toBe("2026-12-23");
+  });
+
+  it("não deixa cancelar: a cortesia termina sozinha", async () => {
+    const service = createBillingService(makeRepo({ plans: [], subscriptions: [courtesy()] }));
+    await expect(service.cancelSubscription("company-1", { cancelSubscription: async () => {}, setSubscriptionEndDate: async () => {} })).rejects.toThrow(/termina sozinha/);
+  });
+
+  it("prorroga de 1 a 90 dias", async () => {
+    const service = createBillingService(makeRepo({ plans: [], subscriptions: [courtesy()] }));
+    await expect(service.extendCourtesy("company-1", 0)).rejects.toThrow(/1 a 90/);
+    const extended = await service.extendCourtesy("company-1", 7);
+    expect(courtesyLastDay(extended.current_period_end!)).toBe("2026-12-30");
+  });
+
+  it("a cortesia já usada some da lista de planos sem cobrança; os pagos ficam", async () => {
+    const service = createBillingService(makeRepo({ plans: [], subscriptions: [], usedCourtesyPlanIds: ["cortesia"] }));
+    const plans = [
+      { id: "cortesia", noCharge: true },
+      { id: "outra-cortesia", noCharge: true },
+      { id: "mensal", noCharge: false },
+    ];
+    expect((await service.courtesyPlansAvailable("company-1", plans)).map((plan) => plan.id)).toEqual(["outra-cortesia", "mensal"]);
+  });
+});
