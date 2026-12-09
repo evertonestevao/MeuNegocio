@@ -143,7 +143,9 @@ describe("planService", () => {
     const pilot: PlanInput = { ...INPUT, priceCents: 0, extraSeatPriceCents: 0, isPublic: false };
     const service = createPlanService(makeRepo(null));
     await expect(service.create("piloto", pilot, "a")).resolves.toBeDefined();
-    await expect(service.create("gratis", { ...pilot, isPublic: true }, "a")).rejects.toMatchObject({ code: "validation_error", message: expect.stringContaining("privado") });
+    await expect(service.create("gratis", { ...pilot, isPublic: true }, "a")).rejects.toMatchObject({ code: "validation_error", message: expect.stringContaining("dias de cortesia") });
+    // Aberto a todos, só com prazo.
+    await expect(service.create("cortesia-14", { ...pilot, isPublic: true, courtesyDays: 14 }, "a")).resolves.toBeDefined();
     await expect(service.create("piloto2", { ...pilot, billingInterval: "year" }, "a")).rejects.toMatchObject({ code: "validation_error", message: expect.stringContaining("mensal") });
     await expect(service.create("piloto3", { ...pilot, extraSeatPriceCents: 500 }, "a")).rejects.toMatchObject({ code: "validation_error", message: expect.stringContaining("membro extra") });
   });

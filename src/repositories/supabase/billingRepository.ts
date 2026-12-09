@@ -84,6 +84,9 @@ export function createSupabaseBillingRepository(client: SupabaseClient): Billing
       if (error) {
         if (error.code === "P0002") throw new AppError("not_found", "Plano não encontrado", error);
         if (error.code === "42501") throw new AppError("forbidden", "Só o proprietário ativa o plano", error);
+        if (error.message === "courtesy_not_eligible") {
+          throw new AppError("conflict", "Esta cortesia é para quem ainda não usou o sistema. Escolha um dos planos pagos.", error);
+        }
         if (error.message === "courtesy_used") {
           throw new AppError("conflict", "Você já usou a cortesia deste plano. Escolha um dos planos pagos.", error);
         }

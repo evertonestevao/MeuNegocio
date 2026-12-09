@@ -44,6 +44,13 @@ describe("preços do anual e do mensal", () => {
     expect(isNoChargePlan({ price_cents: 100, code: "piloto", is_public: false })).toBe(false);
     expect(plansForSale([openFree, defaultFree, pilot, monthly])).toEqual([pilot, monthly]);
   });
+
+  it("cortesia aberta a todos só com prazo (dias de cortesia)", () => {
+    const publicCourtesy = { price_cents: 0, billing_interval: "month" as const, code: "cortesia-14", is_public: true, courtesy_days: 14 };
+    expect(isNoChargePlan(publicCourtesy)).toBe(true);
+    expect(isNoChargePlan({ ...publicCourtesy, courtesy_days: null })).toBe(false);
+    expect(isNoChargePlan({ ...publicCourtesy, code: "free" })).toBe(false);
+  });
 });
 
 describe("parcelas do ciclo do plano", () => {

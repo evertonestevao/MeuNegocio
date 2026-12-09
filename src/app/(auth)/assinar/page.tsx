@@ -76,10 +76,23 @@ export default async function SubscribePage() {
       availability: planAvailabilityNotice(plan, todayInTimezone(PLAN_TIMEZONE)),
     }))
     .toSorted((a, b) => Number(a.interval === "year") - Number(b.interval === "year") || Number(b.exclusive) - Number(a.exclusive));
+  // Cortesia aberta a todos: só para quem nunca usou o sistema (o teste grátis ainda disponível), ou para quem
+  // está na lista de e-mails do plano. O banco confere de novo ao ativar.
+  const publicCourtesyIds = forSale.filter((plan) => plan.is_public && isNoChargePlan(plan)).map((plan) => plan.id);
+  const listedPublicCourtesy = new Set<string>();
+  if (!access.trialAvailable) {
+    for (const planId of publicCourtesyIds) {
+      const { data: listed } = await client.rpc("can_view_private_plan", { p_plan_id: planId });
+      if (listed === true) listedPublicCourtesy.add(planId);
+    }
+  }
+  const eligible = offered.filter(
+    (plan) => !(publicCourtesyIds.includes(plan.id) && !access.trialAvailable && !listedPublicCourtesy.has(plan.id)),
+  );
   // A cortesia com prazo vale uma vez por proprietário; durante ela, só os planos pagos.
   const plans = inCourtesy
-    ? offered.filter((plan) => !plan.noCharge)
-    : await createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient())).courtesyPlansAvailable(active.id, offered);
+    ? eligible.filter((plan) => !plan.noCharge)
+    : await createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient())).courtesyPlansAvailable(active.id, eligible);
 
   const canSubscribe = permissionService.canManageBilling(active.role);
   const gateway = getPaymentGateway();

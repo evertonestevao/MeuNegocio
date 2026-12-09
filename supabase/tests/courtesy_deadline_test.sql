@@ -106,7 +106,46 @@ begin
   exception when sqlstate 'P0002' then null; end;
 end $$;
 
--- 9. as funções novas não respondem ao usuário logado nem ao anônimo
+-- 9. cortesia aberta a todos (com prazo): só para quem nunca usou o sistema; sem prazo não ativa
+insert into auth.users (id,email,aud,role,instance_id,email_confirmed_at,raw_user_meta_data) values
+ ('a2000000-0000-4000-8000-000000000002','cor-novo@test.local','authenticated','authenticated','00000000-0000-0000-0000-000000000000',now(),'{}'),
+ ('a2000000-0000-4000-8000-000000000003','cor-veterano@test.local','authenticated','authenticated','00000000-0000-0000-0000-000000000000',now(),'{}');
+insert into public.companies (id,name,slug,created_by) values
+ ('a2c00000-0000-4000-8000-000000000003','Novo Co','cor-novo','a2000000-0000-4000-8000-000000000002'),
+ ('a2c00000-0000-4000-8000-000000000004','Veterano Co','cor-veterano','a2000000-0000-4000-8000-000000000003');
+insert into public.company_members (company_id,user_id,role) values
+ ('a2c00000-0000-4000-8000-000000000003','a2000000-0000-4000-8000-000000000002','owner'),
+ ('a2c00000-0000-4000-8000-000000000004','a2000000-0000-4000-8000-000000000003','owner');
+insert into public.plans (code, name, price_cents, extra_seat_price_cents, features, payment_methods, trial_days, billing_interval, is_public, courtesy_days)
+select 'cortesia-publica-7', 'Cortesia pública', 0, 0, features, payment_methods, 0, 'month', true, 7 from public.plans where code = 'pro';
+-- O veterano já teve um teste (vencido).
+insert into public.subscriptions (company_id, plan_id, status, current_period_start, current_period_end, renews)
+select 'a2c00000-0000-4000-8000-000000000004', id, 'trialing', now() - interval '20 days', now() - interval '13 days', false from public.plans where code = 'pro';
+
+do $$
+declare v_plan uuid; v_sub public.subscriptions;
+begin
+  select id into v_plan from public.plans where code = 'cortesia-publica-7';
+  -- quem nunca usou ativa sem estar na lista
+  v_sub := public.activate_pilot_plan('a2c00000-0000-4000-8000-000000000003', v_plan, 'a2000000-0000-4000-8000-000000000002');
+  assert v_sub.is_courtesy and public.courtesy_last_day(v_sub.current_period_end) = (now() at time zone 'America/Sao_Paulo')::date + 7, 'cortesia pública errada';
+  -- quem já usou o sistema não ativa
+  begin
+    perform public.activate_pilot_plan('a2c00000-0000-4000-8000-000000000004', v_plan, 'a2000000-0000-4000-8000-000000000003');
+    raise exception 'FALHOU: veterano ativou a cortesia pública';
+  exception when others then if sqlerrm = 'courtesy_not_eligible' then null; else raise; end if; end;
+  -- na lista do plano, o veterano ativa
+  insert into public.plan_access_emails (plan_id, email) values (v_plan, 'cor-veterano@test.local');
+  perform public.activate_pilot_plan('a2c00000-0000-4000-8000-000000000004', v_plan, 'a2000000-0000-4000-8000-000000000003');
+  -- público sem prazo não ativa
+  update public.plans set courtesy_days = null where id = v_plan;
+  begin
+    perform public.activate_pilot_plan('a2c00000-0000-4000-8000-000000000003', v_plan, 'a2000000-0000-4000-8000-000000000002');
+    raise exception 'FALHOU: ativou plano público sem prazo';
+  exception when sqlstate 'P0002' then null; end;
+end $$;
+
+-- 10. as funções novas não respondem ao usuário logado nem ao anônimo
 do $$
 declare v_fn text;
 begin
