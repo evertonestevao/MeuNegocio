@@ -91,6 +91,15 @@ describe("cortesias que terminam", () => {
     expect(buildPulse(companies, subs, NOW).courtesiesEnding).toBe(1);
   });
 
+  it("próximas datas: a cortesia aparece no último dia, e some quando acaba", () => {
+    expect(buildPulse(companies, subs, NOW).upcoming.filter((item) => item.kind === "courtesy").map((item) => [item.companyId, item.date, item.daysLeft])).toEqual([
+      ["a", "2026-12-05", 4],
+      ["b", "2026-12-20", 19],
+    ]);
+    // 06/12 00:00 em Brasília: a cortesia de "a" acabou ontem (05/12).
+    expect(buildPulse(companies, subs, new Date("2026-12-06T03:00:00Z")).upcoming.some((item) => item.companyId === "a")).toBe(false);
+  });
+
   it("a cortesia com prazo conta como sem cobrança, e vencida vira sem plano", () => {
     expect(situationOf(subs[0], NOW)).toBe("courtesy");
     expect(situationOf(subs[0], new Date("2026-12-06T03:00:00Z"))).toBe("none");
