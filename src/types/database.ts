@@ -253,6 +253,8 @@ export interface Quote {
   work_number?: number | null;
   /** Área do serviço (Civil, Elétrica...): classificação para o resultado por área. */
   area_id?: string | null;
+  /** Número da nota fiscal do serviço (aprovado ou fechado); fica mesmo se o fechamento for desfeito. */
+  invoice_number?: string | null;
   client_id: string | null;
   location_id: string | null;
   title: string | null;

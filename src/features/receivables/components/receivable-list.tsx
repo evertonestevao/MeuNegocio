@@ -321,6 +321,7 @@ export function ReceivableList({
         const status = statusText(item, today);
         const details = [
           showQuote ? item.client_name : null,
+          showQuote && item.quote_invoice_number ? `NF ${item.quote_invoice_number}` : null,
           item.method ? PAYMENT_METHOD_LABEL[item.method] : null,
           item.fee_cents && !item.received_on ? `taxa ${formatCents(item.fee_cents)}, entra ${formatCents(expectedCents(item))}` : null,
           item.anticipation_cents ? `antecipação do banco ${formatCents(item.anticipation_cents)}` : null,

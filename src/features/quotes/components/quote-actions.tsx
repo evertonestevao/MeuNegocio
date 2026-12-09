@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { CalendarDays, Copy, Download, Hash, Link2, MessageCircle, Printer } from "lucide-react";
+import { CalendarDays, Copy, Download, FileText, Hash, Link2, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { DialogForm } from "@/components/dialog-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,6 +15,7 @@ import { formatCents } from "@/lib/money";
 import {
   deleteQuoteAction,
   duplicateQuoteAction,
+  setInvoiceNumberAction,
   setWorkNumberAction,
   transitionQuoteAction,
   undoCloseQuoteAction,
@@ -383,6 +384,30 @@ export function WorkNumberButton({ quoteId, word, current }: { quoteId: string; 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="work-number">Número</Label>
         <Input id="work-number" name="workNumber" inputMode="numeric" defaultValue={current ?? ""} required className="max-w-32" autoFocus />
+      </div>
+    </DialogForm>
+  );
+}
+
+/** Nota fiscal do serviço (aprovado ou fechado): informar, corrigir ou tirar (vazio). */
+export function InvoiceNumberButton({ quoteId, current }: { quoteId: string; current: string | null }) {
+  return (
+    <DialogForm
+      title="Nota fiscal"
+      description="O número da nota fiscal deste serviço. Fica no orçamento, mesmo se o fechamento for desfeito."
+      action={setInvoiceNumberAction}
+      submitLabel="Salvar"
+      trigger={(open) => (
+        <Button variant="outline" size="sm" onClick={open}>
+          <FileText className="size-4" /> {current ? `NF ${current}` : "Informar nota fiscal"}
+        </Button>
+      )}
+    >
+      <input type="hidden" name="quoteId" value={quoteId} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="invoice-number">Nº da nota fiscal</Label>
+        <Input id="invoice-number" name="invoiceNumber" defaultValue={current ?? ""} maxLength={30} autoComplete="off" autoFocus className="max-w-60" />
+        <p className="text-xs text-muted-foreground">Deixe vazio para tirar.</p>
       </div>
     </DialogForm>
   );

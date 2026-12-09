@@ -41,6 +41,8 @@ export interface QuoteRepository {
   /** Outro orçamento da empresa (não excluído) já tem este número de obra? */
   workNumberInUse(companyId: string, number: number, exceptQuoteId: string): Promise<boolean>;
   setWorkNumber(companyId: string, quoteId: string, number: number): Promise<void>;
+  /** Nota fiscal do orçamento aprovado ou fechado; null tira. */
+  setInvoiceNumber(companyId: string, quoteId: string, invoiceNumber: string | null): Promise<void>;
   duplicate(companyId: string, quoteId: string): Promise<string>;
   softDelete(companyId: string, quoteId: string): Promise<void>;
 }
@@ -180,6 +182,12 @@ export function createQuoteService({ repo, getMonthlyLimit, getMonthStart }: Quo
         throw new AppError("conflict", `O número ${number} já é de outro serviço.`);
       }
       await repo.setWorkNumber(actor.companyId, quoteId, number);
+    },
+
+    /** Nota fiscal: quem fecha orçamento informa, no fechamento ou depois. */
+    async setInvoiceNumber(actor: ActorContext, quoteId: string, invoiceNumber: string | null): Promise<void> {
+      requireClose(actor);
+      await repo.setInvoiceNumber(actor.companyId, quoteId, invoiceNumber);
     },
 
     async undoClose(actor: ActorContext, quoteId: string) {

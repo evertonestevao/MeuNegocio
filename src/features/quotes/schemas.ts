@@ -106,3 +106,11 @@ export const quoteTransitionSchema = z
       ctx.addIssue({ code: "custom", path: ["note"], message: "Conte o motivo do cancelamento." });
     }
   });
+
+/** Número da nota fiscal: letras, números, ponto, barra e traço, até 30. Vazio = sem nota. */
+export const invoiceNumberSchema = z
+  .string()
+  .trim()
+  .max(30, "Nota fiscal: use até 30 caracteres.")
+  .regex(/^[0-9A-Za-z./ -]*$/, "Nota fiscal: use letras, números, ponto, barra ou traço.")
+  .transform((value) => value || null);

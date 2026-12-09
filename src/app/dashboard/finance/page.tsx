@@ -385,7 +385,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {formatDate(revenue.competence_date)} · {revenue.client_name}
-                              {revenue.area_name ? ` · ${revenue.area_name}` : ""} · cobrado {formatCents(revenue.amount_cents)}
+                              {revenue.area_name ? ` · ${revenue.area_name}` : ""}
+                              {revenue.invoice_number ? ` · NF ${revenue.invoice_number}` : ""} · cobrado {formatCents(revenue.amount_cents)}
                             </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end">

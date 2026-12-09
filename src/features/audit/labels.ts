@@ -63,6 +63,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "service_area.activated": "Área do serviço ativada",
   "service_area.deactivated": "Área do serviço desativada",
   "service_area.deleted": "Área do serviço excluída",
+  "quote.invoice_number_changed": "Nota fiscal informada",
   "receivable.received": "Recebimento registrado",
   "receivable.receive_undone": "Recebimento desfeito",
   "receivable.rescheduled": "Parcela reagendada",
