@@ -8,7 +8,7 @@ export function createSupabaseRevenueRepository(client: SupabaseClient) {
     async list(companyId: string, from: string, to: string): Promise<RevenueListItem[]> {
       const { data, error } = await client
         .from("revenues")
-        .select("id, quote_id, amount_cents, competence_date, quote:quotes(number, title, client:clients(name))")
+        .select("id, quote_id, amount_cents, competence_date, quote:quotes(number, title, area_id, area:service_areas(name), client:clients(name))")
         .eq("company_id", companyId)
         .is("deleted_at", null)
         .gte("competence_date", from)
@@ -20,13 +20,15 @@ export function createSupabaseRevenueRepository(client: SupabaseClient) {
         quote_id: string;
         amount_cents: number;
         competence_date: string;
-        quote: { number: number; title: string | null; client: { name: string } | null } | null;
+        quote: { number: number; title: string | null; area_id: string | null; area: { name: string } | null; client: { name: string } | null } | null;
       };
       return ((data ?? []) as unknown as Row[]).map(({ quote, ...row }) => ({
         ...row,
         quote_number: quote?.number ?? 0,
         quote_title: quote?.title ?? null,
         client_name: quote?.client?.name ?? null,
+        area_id: quote?.area_id ?? null,
+        area_name: quote?.area?.name ?? null,
       }));
     },
   };

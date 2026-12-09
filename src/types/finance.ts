@@ -62,6 +62,9 @@ export interface RevenueListItem {
   quote_number: number;
   quote_title: string | null;
   client_name: string | null;
+  /** Área do serviço (Civil, Elétrica...), para o resultado por área. */
+  area_id?: string | null;
+  area_name?: string | null;
 }
 
 export type ExpenseKind = "recurring" | "one_off" | "payroll" | "contractor";

@@ -251,6 +251,8 @@ export interface Quote {
   number: number;
   /** Número da obra: só depois de aprovado, em sequência própria da empresa. */
   work_number?: number | null;
+  /** Área do serviço (Civil, Elétrica...): classificação para o resultado por área. */
+  area_id?: string | null;
   client_id: string | null;
   location_id: string | null;
   title: string | null;
@@ -612,4 +614,11 @@ export interface Setting {
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Área do serviço da empresa (Civil, Elétrica, Mecânica...). */
+export interface ServiceArea {
+  id: string;
+  name: string;
+  active: boolean;
 }

@@ -18,7 +18,7 @@ import { PAYMENT_METHOD_LABEL } from "@/features/expenses/schemas";
 import type { PaymentMethod } from "@/types/finance";
 import { saveQuoteAction } from "@/server/actions/quotes";
 import type { ActionState } from "@/server/actions/action-state";
-import type { CatalogItem, ClientPickerOption, PricingMode, Quote, QuoteItem } from "@/types/database";
+import type { CatalogItem, ClientPickerOption, PricingMode, Quote, QuoteItem, ServiceArea } from "@/types/database";
 import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
 import { TAX_UI_ENABLED } from "@/config/features";
 import { ClientCombobox } from "@/features/clients/components/client-combobox";
@@ -41,6 +41,7 @@ export function QuoteEditor({
   canSeeCost = false,
   taxRateBps = null,
   visitId,
+  areas = [],
 }: {
   quote: Quote | null;
   items: QuoteItem[];
@@ -54,8 +55,11 @@ export function QuoteEditor({
   taxRateBps?: number | null;
   /** Orçamento feito a partir de uma visita técnica: ao criar, a visita fica ligada a ele. */
   visitId?: string;
+  /** Áreas de serviço ativas da empresa, para o orçamento novo já nascer classificado. */
+  areas?: ServiceArea[];
 }) {
   const editor = useQuoteEditor({ quote, items, catalog, initial, canSeeCost, taxRateBps });
+  const [areaId, setAreaId] = useState("");
   const readOnly = quote !== null && quote.status !== "draft";
   const client = clients.find((candidate) => candidate.id === editor.clientId);
   const activeCatalog = catalog.filter((item) => item.active);
@@ -85,6 +89,7 @@ export function QuoteEditor({
     const data = new FormData();
     if (quote) data.set("quoteId", quote.id);
     else if (visitId) data.set("visitId", visitId);
+    if (!quote && areaId) data.set("areaId", areaId);
     saving.current = current;
     data.set("payload", current);
     startTransition(() => dispatch(data));
@@ -155,6 +160,25 @@ export function QuoteEditor({
                     onChange={(event) => editor.setValidUntil(event.target.value)}
                   />
                 </div>
+                {/* Orçamento novo: já escolhe a área. Depois de salvo, ela muda pelo botão no topo da página. */}
+                {!quote && areas.length > 0 ? (
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label htmlFor="quote-area">Área do serviço</Label>
+                    <select
+                      id="quote-area"
+                      value={areaId}
+                      onChange={(event) => setAreaId(event.target.value)}
+                      className="border-input h-11 w-full rounded-lg border bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9 dark:bg-input/30"
+                    >
+                      <option value="">Sem área</option>
+                      {areas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {area.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
 

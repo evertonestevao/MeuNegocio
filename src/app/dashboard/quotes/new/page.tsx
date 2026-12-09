@@ -7,6 +7,7 @@ import { VisitBrief } from "@/features/visits/components/visit-brief";
 import { addDays, todayInTimezone } from "@/lib/dates";
 import { loadQuoteEditorData } from "@/server/quoteEditorData";
 import { getVisitService } from "@/server/schedule";
+import { getServiceAreaService } from "@/server/serviceAreas";
 import { getWorkOrderService } from "@/server/workOrders";
 import { getTaxService } from "@/server/tax";
 import { getActiveTenant } from "@/server/tenant";
@@ -33,10 +34,11 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   // Vindo de uma visita técnica ("Fazer orçamento"): cliente e local dela, e o que foi visto lá.
   const visit = visitParam && /^[0-9a-f-]{36}$/i.test(visitParam) ? await (await getVisitService()).get(actor, visitParam) : null;
   if (visit?.quote_id) redirect(`/dashboard/quotes/${visit.quote_id}`);
-  const [{ clients, catalog, profile }, taxRateBps, brief] = await Promise.all([
+  const [{ clients, catalog, profile }, taxRateBps, brief, areas] = await Promise.all([
     loadQuoteEditorData(actor),
     (await getTaxService()).getRate(actor),
     visit ? loadVisitBrief(actor, visit.id) : Promise.resolve(null),
+    (await getServiceAreaService()).list(actor),
   ]);
   const chosen = clients.find((option) => option.id === (visit?.client_id ?? client)) ?? null;
   const clientId = chosen?.id ?? null;
@@ -54,6 +56,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       {visit ? <VisitBrief visit={visit} sheet={brief?.sheet ?? null} photoUrls={brief?.photos ?? {}} /> : null}
       <QuoteEditor
         visitId={visit?.id}
+        areas={areas.filter((area) => area.active)}
         quote={null}
         items={[]}
         canSeeCost={permissionService.canManageFinance(active.role)}

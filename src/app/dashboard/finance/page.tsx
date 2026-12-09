@@ -17,6 +17,8 @@ import { CashFlowCard } from "@/features/finance/components/cash-flow-card";
 import { addMonths, formatMonth, isValidDate } from "@/lib/calendar";
 import { formatDate, todayInTimezone } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
+import { getServiceAreaService } from "@/server/serviceAreas";
+import { groupResultsByArea } from "@/services/serviceAreaService";
 import { getFinanceService } from "@/server/home";
 import { getCompanyProfileService } from "@/server/quotes";
 import { getServiceCostService } from "@/server/serviceCosts";
@@ -88,6 +90,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   );
   // Do maior resultado para o prejuízo: é onde o dono percebe o que vale a pena.
   const ranked = overview.revenues.toSorted((a, b) => (results.get(b.quote_id)?.resultCents ?? 0) - (results.get(a.quote_id)?.resultCents ?? 0));
+  // Resultado por área: a soma do resultado de cada serviço (a mesma conta de cima). Só para quem usa áreas.
+  const hasAreas = (await (await getServiceAreaService()).list({ companyId: active.id, role: active.role })).length > 0;
+  const areaResults =
+    hasAreas || overview.revenues.some((revenue) => revenue.area_id)
+      ? groupResultsByArea(overview.revenues, new Map([...results].map(([quoteId, result]) => [quoteId, result.resultCents])))
+      : null;
 
   const monthHref = (target: string) => `/dashboard/finance?m=${target.slice(0, 7)}`;
   const chartData = overview.series.map((item) => ({
@@ -322,6 +330,39 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 )}
               </CardContent>
             </Card>
+            {areaResults ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Resultado por área</CardTitle>
+                  <CardDescription>Serviços fechados no mês, somados pela área. Os custos são os mesmos do resultado por serviço.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {areaResults.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Nenhum serviço fechado neste mês.</p>
+                  ) : (
+                    <ul className="flex flex-col divide-y text-sm">
+                      {areaResults.map((area) => {
+                        const tone = area.resultCents < 0 ? "text-destructive" : area.marginPercent !== null && area.marginPercent < targetMarginPercent ? "text-warning" : "text-success";
+                        return (
+                          <li key={area.areaId ?? "sem-area"} className="flex items-center justify-between gap-3 py-2">
+                            <span className="flex min-w-0 flex-col">
+                              <span className={`break-words ${area.areaId ? "font-medium" : "text-muted-foreground"}`}>{area.name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {area.services} {area.services === 1 ? "serviço" : "serviços"} · faturado {formatCents(area.revenueCents)} · custos {formatCents(area.costCents)}
+                              </span>
+                            </span>
+                            <span className="flex shrink-0 flex-col items-end">
+                              <span className={`font-semibold tabular-nums ${tone}`}>{formatCents(area.resultCents)}</span>
+                              <span className="text-xs text-muted-foreground">{area.marginPercent === null ? "" : `margem ${String(area.marginPercent).replace(".", ",")}%`}</span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
             <Card className="lg:flex-1">
               <CardHeader>
                 <CardTitle>Resultado por serviço</CardTitle>
@@ -343,7 +384,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                               #{formatQuoteNumber(revenue.quote_number)} · {revenue.quote_title ?? "Sem título"}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {formatDate(revenue.competence_date)} · {revenue.client_name} · cobrado {formatCents(revenue.amount_cents)}
+                              {formatDate(revenue.competence_date)} · {revenue.client_name}
+                              {revenue.area_name ? ` · ${revenue.area_name}` : ""} · cobrado {formatCents(revenue.amount_cents)}
                             </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end">

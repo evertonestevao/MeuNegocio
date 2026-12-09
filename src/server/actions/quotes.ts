@@ -17,6 +17,7 @@ import { getPublicQuoteService, getQuoteNotificationService, getQuoteService } f
 import { reportError } from "@/adapters/errorReporting";
 import { getServiceCostService } from "@/server/serviceCosts";
 import { getVisitService } from "@/server/schedule";
+import { getServiceAreaService } from "@/server/serviceAreas";
 import { createRateLimiter } from "@/server/rateLimit";
 import { getSupabaseAdminClient } from "@/server/supabase-admin";
 import { createAuditService } from "@/services/auditService";
@@ -60,6 +61,15 @@ export async function saveQuoteAction(
     refresh(quoteId);
     if (existingId) return { success: "Orçamento salvo" };
     createdId = quoteId;
+    // Orçamento novo já classificado na área. Se falhar (área desativada no meio), ele fica salvo sem área.
+    const areaId = z.uuid().safeParse(formData.get("areaId"));
+    if (areaId.success) {
+      try {
+        await (await getServiceAreaService()).setQuoteArea(actor, quoteId, areaId.data);
+      } catch (err) {
+        console.error("[quotes] área não aplicada ao orçamento novo:", err instanceof Error ? err.message : err);
+      }
+    }
     // Feito a partir de uma visita técnica: a visita passa a apontar para ele. O orçamento já existe;
     // se a ligação falhar (visita já ligada, outro cliente), ele segue salvo, só sem a visita.
     const visitId = z.uuid().safeParse(formData.get("visitId"));

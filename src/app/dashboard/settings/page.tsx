@@ -19,6 +19,8 @@ import { getAccountService } from "@/server/account";
 import { createMemoryRateLimiter } from "@/server/rateLimit";
 import { companyLogoUrl } from "@/server/companyLogo";
 import { getCompanyProfileService } from "@/server/quotes";
+import { getServiceAreaService } from "@/server/serviceAreas";
+import { ServiceAreaList } from "@/features/service-areas/components/service-area-forms";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { getActiveTenant } from "@/server/tenant";
 import { createInviteService } from "@/services/inviteService";
@@ -45,6 +47,10 @@ export default async function SettingsPage() {
 
   const canEditCompany = permissionService.canEditCompany(active.role);
   const companyProfile = canEditCompany ? await (await getCompanyProfileService()).get(active.id) : null;
+  // Áreas de serviço: quem cadastra o catálogo (owner e admin) cadastra também as áreas.
+  const serviceAreas = permissionService.canManageCatalog(active.role)
+    ? await (await getServiceAreaService()).list({ companyId: active.id, role: active.role })
+    : null;
   const isOwner = active.role === "owner";
   const companyLinks = [
     ...(canEditCompany
@@ -155,6 +161,21 @@ export default async function SettingsPage() {
           <CardContent className="flex flex-col gap-6">
             <CompanyLogoField initialUrl={companyLogoUrl(companyProfile.logo_path)} />
             <CompanyProfileForm profile={companyProfile} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {serviceAreas ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Áreas de serviço</CardTitle>
+            <CardDescription>
+              Civil, Elétrica, Mecânica... Classifique cada orçamento para ver, no Financeiro, quanto cada área faturou e
+              quanto deu de lucro.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ServiceAreaList areas={serviceAreas} canManage />
           </CardContent>
         </Card>
       ) : null}

@@ -57,6 +57,12 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "quote.close_undone": "Fechamento desfeito",
   "quote.tax_rate_changed": "Imposto do serviço alterado",
   "quote.work_number_changed": "Número da obra alterado",
+  "quote.area_changed": "Área do serviço alterada",
+  "service_area.created": "Área do serviço criada",
+  "service_area.updated": "Área do serviço renomeada",
+  "service_area.activated": "Área do serviço ativada",
+  "service_area.deactivated": "Área do serviço desativada",
+  "service_area.deleted": "Área do serviço excluída",
   "receivable.received": "Recebimento registrado",
   "receivable.receive_undone": "Recebimento desfeito",
   "receivable.rescheduled": "Parcela reagendada",
@@ -108,6 +114,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  service_area: "Área do serviço",
   expense_installment: "Conta a pagar",
   receivable: "Parcela a receber",
   catalog_item: "Catálogo",

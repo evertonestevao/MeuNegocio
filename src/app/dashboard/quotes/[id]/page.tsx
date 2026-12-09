@@ -25,6 +25,8 @@ import { buildQuoteDocument } from "@/server/quoteDocument";
 import { loadQuoteEditorData } from "@/server/quoteEditorData";
 import { canUsePublicApproval, getPublicQuoteUrl, getQuoteService, getQuoteSignatureUrl } from "@/server/quotes";
 import { getEmployeeService, getVisitService } from "@/server/schedule";
+import { getServiceAreaService } from "@/server/serviceAreas";
+import { QuoteAreaButton } from "@/features/service-areas/components/service-area-forms";
 import { getExpenseService } from "@/server/finance";
 import { getReceivableService } from "@/server/receivables";
 import { costCoverage, getServiceCostService, plannedCostCents } from "@/server/serviceCosts";
@@ -47,7 +49,10 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   if (!detail) notFound();
   const { quote, items, responses, revenue, view, history } = detail;
 
-  const visits = await (await getVisitService()).list(actor, { quoteId: quote.id });
+  const [visits, areas] = await Promise.all([
+    (await getVisitService()).list(actor, { quoteId: quote.id }),
+    (await getServiceAreaService()).list(actor),
+  ]);
   const [{ clients, catalog, profile }, clientDetail, allowsPublicLink, companyTaxRateBps] = await Promise.all([
     loadQuoteEditorData(actor),
     quote.client_id ? (await getClientService()).getDetail(actor, quote.client_id) : Promise.resolve(null),
@@ -138,6 +143,13 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           {workLabelText ? <Badge variant="info">{workLabelText}</Badge> : null}
           {word && (quote.status === "approved" || quote.status === "closed") ? (
             <WorkNumberButton quoteId={quote.id} word={word} current={quote.work_number ?? null} />
+          ) : null}
+          {areas.length > 0 || quote.area_id ? (
+            <QuoteAreaButton
+              quoteId={quote.id}
+              current={quote.area_id ? { id: quote.area_id, name: areas.find((area) => area.id === quote.area_id)?.name ?? "Área excluída" } : null}
+              areas={areas}
+            />
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">{dates.join(" · ")}</p>

@@ -179,6 +179,25 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [...MANAGERS],
   },
   {
+    slug: "lucro-por-area",
+    title: "Como ver o lucro por área (civil, elétrica, mecânica)",
+    category: "dinheiro",
+    summary: "Classifique cada serviço numa área e veja no Financeiro quanto cada área faturou e quanto deu de lucro.",
+    steps: [
+      "Em Configurações, no cartão Áreas de serviço, toque em Nova área e cadastre as suas, como Civil, Elétrica e Mecânica.",
+      "Abra o orçamento e toque em Escolher área, no topo. Vale também para orçamento aprovado ou fechado. No orçamento novo, escolha em Área do serviço.",
+      "Lance os gastos ligados ao serviço, como sempre. Eles entram na área do serviço sozinhos.",
+      "No Financeiro, aba Mês a mês, veja Resultado por área: faturado, custos, lucro e margem de cada área.",
+    ],
+    tips: [
+      "Serviço sem área aparece em Sem área, para o total não sumir.",
+      "Trocar a área não muda nenhum valor: só a classificação.",
+    ],
+    keywords: ["área", "subcategoria", "civil", "elétrica", "mecânica", "lucro", "margem", "resultado", "categoria"],
+    screens: [],
+    roles: [...MANAGERS],
+  },
+  {
     slug: "numero-da-obra",
     title: "Como numerar as obras aprovadas (Obra 129)",
     category: "orcamentos",
