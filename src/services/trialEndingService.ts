@@ -5,7 +5,7 @@ import { emailParagraph, renderEmailLayout } from "@/lib/emailLayout";
 import { escapeHtml } from "@/lib/html";
 
 /**
- * Aviso por e-mail 2 dias antes do fim do teste grátis. Quem decide o dia e quem já foi avisado é o
+ * Aviso por e-mail 2 dias antes do fim do teste grátis e da cortesia com prazo. Quem decide o dia e quem já foi avisado é o
  * banco (função trial_ending_notices, chamada todo dia às 10h pelo pg_cron); aqui só se monta o
  * e-mail e se envia. A assinatura só é marcada como avisada depois de um envio que deu certo.
  */
@@ -14,11 +14,13 @@ import { escapeHtml } from "@/lib/html";
 export const TRIAL_ENDING_DAYS = 2;
 
 export interface TrialEndingNotice {
+  /** Teste grátis ou cortesia com prazo: muda só o texto do e-mail. Sem o campo, é teste. */
+  kind?: "trial" | "courtesy";
   subscriptionId: string;
   companyId: string;
   ownerEmail: string;
   ownerName: string | null;
-  /** Último dia do teste, YYYY-MM-DD. */
+  /** Último dia do teste (ou da cortesia), YYYY-MM-DD. */
   trialEndsOn: string;
 }
 
@@ -59,8 +61,34 @@ export function trialEndingEmail(notice: Pick<TrialEndingNotice, "ownerName" | "
   return { subject, text, html };
 }
 
+/** O e-mail da cortesia com prazo: quando acaba, que os dados ficam e o botão para escolher o plano. */
+export function courtesyEndingEmail(notice: Pick<TrialEndingNotice, "ownerName" | "trialEndsOn">, appUrl: string): Omit<EmailMessage, "to"> {
+  const base = appUrl.replace(/\/+$/, "");
+  const plansUrl = `${base}/assinar`;
+  const name = firstName(notice.ownerName);
+  const greeting = name ? `Olá, ${name}!` : "Olá!";
+  const date = formatDate(notice.trialEndsOn);
+  const subject = `Sua cortesia do ${brand.name} acaba em ${TRIAL_ENDING_DAYS} dias`;
+  const intro = `Esperamos que você esteja gostando do ${brand.name}. Sua cortesia vai até ${date}, daqui a ${TRIAL_ENDING_DAYS} dias.`;
+  const next = "Para continuar sem interrupção, escolha o seu plano e cadastre o cartão. Seus orçamentos, sua agenda e seu financeiro continuam do jeito que você deixou.";
+
+  const text = [greeting, intro, next, `Escolher meu plano: ${plansUrl}`].join("\n\n");
+  const html = renderEmailLayout({
+    appUrl: base,
+    title: `Sua cortesia acaba em ${TRIAL_ENDING_DAYS} dias`,
+    preheader: `Sua cortesia vai até ${date}.`,
+    bodyHtml: [
+      emailParagraph(escapeHtml(greeting)),
+      emailParagraph(`Esperamos que você esteja gostando do ${escapeHtml(brand.name)}. Sua cortesia vai até <strong>${escapeHtml(date)}</strong>, daqui a ${TRIAL_ENDING_DAYS} dias.`),
+      emailParagraph(escapeHtml(next)),
+    ].join("\n"),
+    button: { label: "Escolher meu plano", url: plansUrl },
+  });
+  return { subject, text, html };
+}
+
 export interface TrialEndingRun {
-  /** Testes que acabam em 2 dias e ainda não tinham sido avisados. */
+  /** Testes e cortesias que acabam em 2 dias e ainda não tinham sido avisados. */
   subscriptions: number;
   /** E-mails enviados. */
   sent: number;
@@ -92,7 +120,10 @@ export function createTrialEndingService({
         for (const owner of owners) if (!byEmail.has(owner.ownerEmail.toLowerCase())) byEmail.set(owner.ownerEmail.toLowerCase(), owner);
         const unique = [...byEmail.values()];
         const results = await Promise.allSettled(
-          unique.map((owner) => provider.send({ to: owner.ownerEmail, ...trialEndingEmail(owner, appUrl) })),
+          unique.map((owner) => provider.send({
+            to: owner.ownerEmail,
+            ...(owner.kind === "courtesy" ? courtesyEndingEmail(owner, appUrl) : trialEndingEmail(owner, appUrl)),
+          })),
         );
         const delivered = results.filter((result) => result.status === "fulfilled").length;
         if (delivered === 0) {

@@ -45,14 +45,23 @@ export function planOfferLines(features: Record<string, unknown>): string[] {
 /** Parcelas do ciclo do plano anual quando o plano não diz outra coisa (12 cobranças mensais). */
 export const DEFAULT_TERM_PAYMENTS = 12;
 
-type PricedPlan = { price_cents: number; billing_interval: "month" | "year"; term_payments?: number; code?: string; is_public?: boolean };
+type PricedPlan = {
+  price_cents: number;
+  billing_interval: "month" | "year";
+  term_payments?: number;
+  code?: string;
+  is_public?: boolean;
+  courtesy_days?: number | null;
+};
 
 /**
- * Plano piloto: preço 0, privado e diferente do plano padrão (`free`). Não é cobrado nem passa pelo
- * gateway: o proprietário liberado o ativa em /assinar, e o super admin o encerra quando quiser.
+ * Plano de cortesia: preço 0 e diferente do plano padrão (`free`). Não é cobrado nem passa pelo gateway: o
+ * proprietário o ativa em /assinar. Privado (liberado por e-mail), com ou sem prazo; público, só com prazo
+ * (dias de cortesia), e só para quem nunca usou o sistema.
  */
-export function isNoChargePlan(plan: Pick<PricedPlan, "price_cents" | "code" | "is_public">): boolean {
-  return plan.price_cents === 0 && plan.is_public === false && plan.code !== undefined && plan.code !== "free";
+export function isNoChargePlan(plan: Pick<PricedPlan, "price_cents" | "code" | "is_public" | "courtesy_days">): boolean {
+  if (plan.price_cents !== 0 || plan.code === undefined || plan.code === "free") return false;
+  return plan.is_public === false || (plan.is_public === true && plan.courtesy_days != null);
 }
 
 /** Cobranças mensais que formam um ciclo do plano: 1 no mensal; no anual, as parcelas do plano (padrão 12). */

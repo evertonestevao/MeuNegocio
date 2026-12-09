@@ -5,11 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ABUSE_REASONS } from "@/features/company/declaration";
 import { EndPilotForm } from "@/features/platform-companies/components/end-pilot-form";
+import { ExtendCourtesyForm } from "@/features/platform-companies/components/extend-courtesy-form";
 import { CompanySuspensionForm } from "@/features/platform-companies/components/company-suspension-form";
 import { CNPJ_RESULT_LABEL, partnersLabel } from "@/features/platform-companies/labels";
 import { formatDate, formatDateTimeSeconds } from "@/lib/dates";
 import { formatDocument } from "@/lib/masks";
-import { isPilotSubscription } from "@/services/billingService";
+import { COURTESY_EXTENSION_DAYS, courtesyLastDay, hasPlanAccess, isCourtesyWithDeadline, isPilotSubscription } from "@/services/billingService";
 import { getCompanyEvidenceReader } from "@/server/companyTrust";
 import type { Subscription } from "@/types/database";
 import { getPlatformAdminId } from "@/server/plans";
@@ -45,7 +46,11 @@ export default async function CompanyEvidencePage({ params }: { params: Promise<
     admin.from("subscriptions").select("*").eq("company_id", id).is("deleted_at", null).maybeSingle<Subscription>(),
   ]);
   if (!company) notFound();
-  const pilot = isPilotSubscription(subscription ?? null) ? subscription : null;
+  // Cortesia sem prazo (piloto) ou com prazo (vencida ou não): dá para encerrar; a com prazo, prorrogar.
+  const withDeadline = isCourtesyWithDeadline(subscription ?? null);
+  const pilot = isPilotSubscription(subscription ?? null) || withDeadline ? subscription : null;
+  const courtesyEnd = withDeadline && subscription ? courtesyLastDay(subscription.current_period_end!) : null;
+  const courtesyActive = withDeadline && subscription ? hasPlanAccess(subscription) : false;
   const pilotPlanName = pilot ? ((await admin.from("plans").select("name").eq("id", pilot.plan_id).maybeSingle<{ name: string }>()).data?.name ?? "Piloto") : "";
 
   return (
@@ -82,12 +87,17 @@ export default async function CompanyEvidencePage({ params }: { params: Promise<
       {pilot ? (
         <Card className="print:hidden">
           <CardHeader>
-            <CardTitle>Plano piloto</CardTitle>
+            <CardTitle>Cortesia</CardTitle>
             <CardDescription>
-              {`Plano ${pilotPlanName}, ativo desde ${formatDate(pilot.created_at)}, sem cobrança e sem data para acabar.`}
+              {courtesyEnd
+                ? courtesyActive
+                  ? `Plano ${pilotPlanName}, desde ${formatDate(pilot.created_at)}, sem cobrança. Cortesia até ${formatDate(courtesyEnd)}; no dia seguinte, o acesso pausa e a empresa escolhe um plano.`
+                  : `Plano ${pilotPlanName}: a cortesia acabou em ${formatDate(courtesyEnd)} e o acesso está pausado até a empresa assinar. Prorrogar libera de novo, contando de hoje.`
+                : `Plano ${pilotPlanName}, ativo desde ${formatDate(pilot.created_at)}, sem cobrança e sem data para acabar.`}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
+            {courtesyEnd ? <ExtendCourtesyForm companyId={company.id} days={COURTESY_EXTENSION_DAYS} /> : null}
             <EndPilotForm companyId={company.id} planName={pilotPlanName} />
           </CardContent>
         </Card>

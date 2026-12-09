@@ -64,7 +64,14 @@ export function createSupabasePlanRepository(client: SupabaseClient): PlanReposi
         p_actor: actorId,
       });
       if (highlightError) fail(highlightError);
-      return highlighted as Plan;
+      // Dias de cortesia: só no plano sem cobrança (o banco zera nos outros), com o próprio histórico.
+      const { data: withCourtesy, error: courtesyError } = await client.rpc("admin_set_plan_courtesy_days", {
+        p_plan_id: (highlighted as Plan).id,
+        p_days: input.courtesyDays ?? null,
+        p_actor: actorId,
+      });
+      if (courtesyError) fail(courtesyError);
+      return withCourtesy as Plan;
     },
 
     async setActive({ planId, isActive, actorId }) {

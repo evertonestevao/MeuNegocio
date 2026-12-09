@@ -2,7 +2,7 @@ import { addMonths, formatMonth } from "@/lib/calendar";
 import { addDays, todayInTimezone } from "@/lib/dates";
 import type { Subscription } from "@/types/database";
 import type { PulseCompany, PulseSubscription } from "@/types/adminPulse";
-import { hasPlanAccess } from "./billingService";
+import { courtesyLastDay, hasPlanAccess, isCourtesyWithDeadline } from "./billingService";
 
 /** Parte visual da Visão geral do super admin: crescimento, situação da base e próximas datas. */
 
@@ -31,7 +31,7 @@ export interface UpcomingDate {
   companyName: string;
   date: string;
   daysLeft: number;
-  kind: "trial" | "charge" | "end";
+  kind: "trial" | "charge" | "end" | "courtesy";
 }
 
 export interface AdminPulse {
@@ -39,6 +39,8 @@ export interface AdminPulse {
   base: { key: BaseSituation; label: string; count: number; percent: number }[];
   total: number;
   upcoming: UpcomingDate[];
+  /** Cortesias com prazo cujo último dia cai nos próximos 7 dias (hoje incluído). */
+  courtesiesEnding: number;
 }
 
 export function situationOf(subscription: PulseSubscription | undefined, now: Date): BaseSituation {
@@ -82,18 +84,22 @@ export function buildPulse(companies: PulseCompany[], subscriptions: PulseSubscr
     .flatMap((company): UpcomingDate[] => {
       const subscription = byCompany.get(company.id);
       if (!subscription?.current_period_end || !["trialing", "active"].includes(subscription.status)) return [];
+      // Cortesia com prazo: o fim gravado é a meia-noite (Brasília) depois do último dia; a data é o último dia.
+      const courtesy = isCourtesyWithDeadline(subscription as Subscription);
+      if (courtesy && !hasPlanAccess(subscription as Subscription, now)) return [];
       // O gateway grava a data civil perto da meia-noite UTC: a data é a do próprio texto.
-      const date = subscription.current_period_end.slice(0, 10);
+      const date = courtesy ? courtesyLastDay(subscription.current_period_end) : subscription.current_period_end.slice(0, 10);
       if (date < today || date > limit) return [];
       // Plano em ciclo com a renovação desligada: as parcelas seguem; o acesso só acaba no fim do ciclo.
       const ending = subscription.cancel_at_period_end || (!subscription.renews && (!subscription.term_ends_at || subscription.term_ends_at.slice(0, 10) <= date));
-      const kind = subscription.status === "trialing" ? "trial" : ending ? "end" : "charge";
+      const kind = courtesy ? "courtesy" : subscription.status === "trialing" ? "trial" : ending ? "end" : "charge";
       return [{ companyId: company.id, companyName: company.name, date, daysLeft: Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000), kind }];
     })
     .toSorted((a, b) => a.date.localeCompare(b.date) || a.companyName.localeCompare(b.companyName, "pt-BR"))
     .slice(0, UPCOMING_LIMIT);
 
-  return { growth, base, total: companies.length, upcoming };
+  const courtesiesEnding = buildCompanyList(companies, subscriptions, "cortesias-terminando", now).items.length;
+  return { growth, base, total: companies.length, upcoming, courtesiesEnding };
 }
 
 /** Filtros da lista de empresas. Os três últimos também são os cartões de "Precisa da sua atenção". */
@@ -104,6 +110,7 @@ export const COMPANY_FILTERS = {
   "em-atraso": "Cobranças em atraso",
   "sem-plano": "Sem plano",
   "testes-terminando": "Testes que terminam em até 7 dias",
+  "cortesias-terminando": "Cortesias que terminam em até 7 dias",
   suspensas: "Empresas suspensas",
 } as const;
 export type CompanyFilter = keyof typeof COMPANY_FILTERS;
@@ -118,6 +125,8 @@ export interface CompanyListItem extends PulseCompany {
   canceled: boolean;
   /** Fim do teste, só para quem está em teste. */
   trialEndsAt: string | null;
+  /** Último dia da cortesia com prazo (AAAA-MM-DD), só para quem está nela. */
+  courtesyEndsOn: string | null;
 }
 
 const FILTER_SITUATION: Partial<Record<CompanyFilter, BaseSituation>> = { pagantes: "paying", "em-teste": "trialing", cortesia: "courtesy", "em-atraso": "pastDue", "sem-plano": "none" };
@@ -128,6 +137,11 @@ function matches(item: CompanyListItem, filter: CompanyFilter, now: Date): boole
   if (filter === "testes-terminando") {
     const end = item.trialEndsAt ? Date.parse(item.trialEndsAt) : NaN;
     return end >= now.getTime() && end <= now.getTime() + WEEK_MS;
+  }
+  if (filter === "cortesias-terminando") {
+    if (!item.courtesyEndsOn) return false;
+    const today = todayInTimezone(TIMEZONE, now);
+    return item.courtesyEndsOn >= today && item.courtesyEndsOn <= addDays(today, 7);
   }
   return item.situation === FILTER_SITUATION[filter];
 }
@@ -144,6 +158,8 @@ export function buildCompanyList(companies: PulseCompany[], subscriptions: Pulse
         planLabel: companyPlanLabel(subscription, subscription?.plan?.name, now),
         canceled: subscription?.status === "canceled",
         trialEndsAt: subscription?.status === "trialing" ? subscription.current_period_end : null,
+        courtesyEndsOn:
+          subscription && isCourtesyWithDeadline(subscription as Subscription) ? courtesyLastDay(subscription.current_period_end!) : null,
       };
     })
     .toSorted((a, b) => b.created_at.localeCompare(a.created_at));

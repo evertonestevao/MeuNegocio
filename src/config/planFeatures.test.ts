@@ -44,6 +44,13 @@ describe("preços do anual e do mensal", () => {
     expect(isNoChargePlan({ price_cents: 100, code: "piloto", is_public: false })).toBe(false);
     expect(plansForSale([openFree, defaultFree, pilot, monthly])).toEqual([pilot, monthly]);
   });
+
+  it("cortesia aberta a todos só com prazo (dias de cortesia)", () => {
+    const publicCourtesy = { price_cents: 0, billing_interval: "month" as const, code: "cortesia-14", is_public: true, courtesy_days: 14 };
+    expect(isNoChargePlan(publicCourtesy)).toBe(true);
+    expect(isNoChargePlan({ ...publicCourtesy, courtesy_days: null })).toBe(false);
+    expect(isNoChargePlan({ ...publicCourtesy, code: "free" })).toBe(false);
+  });
 });
 
 describe("parcelas do ciclo do plano", () => {
@@ -117,6 +124,12 @@ describe("troca de plano: só o que é melhor para o dono", () => {
   it("mensal atual: anual e plano mais caro aparecem; mais barato no mesmo período some", () => {
     const ids = switchablePlans(monthly, 37990, [monthly, annual, max, essential, quarterlyCheap]).map((p) => p.id);
     expect(ids).toEqual(["a", "x", "q"]);
+  });
+
+  it("cortesia nunca aparece na troca, mesmo pública e com prazo", () => {
+    const publicCourtesy = { id: "c", price_cents: 0, billing_interval: "month" as const, code: "cortesia-14", is_public: true, courtesy_days: 14 };
+    const privateCourtesy = { id: "p", price_cents: 0, billing_interval: "month" as const, code: "piloto", is_public: false };
+    expect(switchablePlans(essential, 3990, [publicCourtesy, privateCourtesy, max]).map((p) => p.id)).toEqual(["x"]);
   });
 
   it("trimestral atual: só período maior (semestral, anual) ou mensalidade maior", () => {

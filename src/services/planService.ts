@@ -25,6 +25,8 @@ export interface PlanInput {
   saleEndsOn: string | null;
   paymentMethods: string[];
   trialDays: number;
+  /** Só no plano sem cobrança: dias de cortesia (1 a 365). null ou ausente = sem prazo. */
+  courtesyDays?: number | null;
   /** false = plano privado, visível só para os e-mails liberados. */
   isPublic: boolean;
   /** Mensal ou anual. Definido na criação; na edição vale o do plano. */
@@ -134,11 +136,14 @@ export function createPlanService(repo: PlanRepository) {
     if (code === DEFAULT_PLAN_CODE && !input.isPublic) {
       throw new AppError("validation_error", "O plano padrão, sem assinatura, não pode ser privado");
     }
-    // Preço 0 fora do plano padrão é o plano piloto: só privado (liberado por e-mail), mensal e sem membro
-    // extra. Um plano de graça aberto a todos acabaria com a oferta.
+    // Preço 0 fora do plano padrão é a cortesia: mensal e sem membro extra. Aberta a todos, só com prazo
+    // (dias de cortesia): um plano de graça e sem fim aberto a todos acabaria com a oferta.
     if (code !== DEFAULT_PLAN_CODE && input.priceCents === 0) {
-      if (input.isPublic) {
-        throw new AppError("validation_error", "Plano de preço zero precisa ser privado: libere por e-mail quem pode usar");
+      if (input.isPublic && input.courtesyDays == null) {
+        throw new AppError(
+          "validation_error",
+          "Plano de preço zero aberto a todos precisa de dias de cortesia. Sem prazo, só privado: libere por e-mail quem pode usar",
+        );
       }
       if (input.billingInterval !== "month") {
         throw new AppError("validation_error", "Plano de preço zero precisa ser mensal");
@@ -170,6 +175,14 @@ export function createPlanService(repo: PlanRepository) {
     if (!Number.isInteger(input.trialDays) || input.trialDays < 0 || input.trialDays > 90) {
       throw new AppError("validation_error", "Dias de teste: use um número de 0 a 90");
     }
+    if (input.courtesyDays != null) {
+      if (!Number.isInteger(input.courtesyDays) || input.courtesyDays < 1 || input.courtesyDays > 365) {
+        throw new AppError("validation_error", "Dias de cortesia: use um número de 1 a 365, ou deixe vazio para não ter prazo");
+      }
+      if (input.priceCents > 0) {
+        throw new AppError("validation_error", "Dias de cortesia só valem no plano sem cobrança (preço 0). Deixe o campo vazio");
+      }
+    }
     const today = todayInTimezone(PLAN_TIMEZONE);
     // Selo com data que já passou nem chegaria a aparecer.
     if (input.highlightLabel && input.highlightUntil && input.highlightUntil < today) {
@@ -189,7 +202,8 @@ export function createPlanService(repo: PlanRepository) {
     /** Plano ativo, público ou não. Uso interno do painel (ex.: dar um plano ao criar uma empresa). */
     listActive: async () => (await repo.list()).filter((plan) => plan.is_active),
     /** Só o que qualquer visitante pode ver: plano desativado ou privado some da oferta. */
-    listPublicActive: async () => (await repo.list()).filter((plan) => plan.is_active && plan.is_public),
+    // Oferta pública: a cortesia (preço 0) não entra, ela só aparece na tela de assinar para quem pode usá-la.
+    listPublicActive: async () => (await repo.list()).filter((plan) => plan.is_active && plan.is_public && (plan.price_cents > 0 || plan.code === DEFAULT_PLAN_CODE)),
     listAccess: () => repo.listAccess(),
     listAudit: (limit = 30) => repo.listAudit(limit),
     listUsage: () => repo.listUsage(),

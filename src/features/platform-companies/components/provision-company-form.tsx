@@ -70,7 +70,7 @@ export function ProvisionCompanyForm({ plans, loginUrl }: { plans: Pick<Plan, "i
               </option>
             ))}
           </select>
-          <p className="text-xs text-muted-foreground">Libera o plano sem cobrança, pelo período dele, sem renovar sozinho. O plano piloto (preço zero) não tem prazo: vale até você encerrar na ficha da empresa.</p>
+          <p className="text-xs text-muted-foreground">Libera o plano sem cobrança, pelo período dele, sem renovar sozinho. Na cortesia (preço zero), vale até o último dia dos dias de cortesia, ou até você encerrar na ficha da empresa, se o plano não tiver prazo.</p>
         </div>
       </div>
       <Button type="submit" disabled={pending} className="self-start">
