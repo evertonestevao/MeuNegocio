@@ -84,7 +84,7 @@ export interface AreaResult {
   revenueCents: number;
   costCents: number;
   resultCents: number;
-  /** Lucro ÷ faturado, em %, com uma casa; null sem faturamento. */
+  /** Lucro ÷ faturado, em % inteiro (como no resultado por serviço); null sem faturamento. */
   marginPercent: number | null;
 }
 
@@ -120,7 +120,8 @@ export function groupResultsByArea(
   return [...rows.values()]
     .map((row) => ({
       ...row,
-      marginPercent: row.revenueCents > 0 ? Math.round((row.resultCents / row.revenueCents) * 1000) / 10 : null,
+      // Arredondada como a margem do resultado por serviço, para as duas mostrarem o mesmo número.
+      marginPercent: row.revenueCents > 0 ? Math.round((row.resultCents / row.revenueCents) * 100) : null,
     }))
     .toSorted((a, b) => Number(a.areaId === null) - Number(b.areaId === null) || b.resultCents - a.resultCents);
 }

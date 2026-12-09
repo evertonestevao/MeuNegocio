@@ -353,7 +353,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                             </span>
                             <span className="flex shrink-0 flex-col items-end">
                               <span className={`font-semibold tabular-nums ${tone}`}>{formatCents(area.resultCents)}</span>
-                              <span className="text-xs text-muted-foreground">{area.marginPercent === null ? "" : `margem ${String(area.marginPercent).replace(".", ",")}%`}</span>
+                              <span className="text-xs text-muted-foreground">{area.marginPercent === null ? "" : `margem ${area.marginPercent}%`}</span>
                             </span>
                           </li>
                         );
