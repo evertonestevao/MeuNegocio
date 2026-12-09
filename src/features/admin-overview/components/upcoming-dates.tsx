@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, CreditCard, Hourglass, LogOut } from "lucide-react";
+import { CalendarClock, CreditCard, Gift, Hourglass, LogOut } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { UpcomingDate } from "@/services/adminPulseService";
 
@@ -7,6 +7,7 @@ const KIND = {
   trial: { label: "Teste termina", icon: Hourglass, className: "bg-warning/15 text-warning" },
   charge: { label: "Próxima cobrança", icon: CreditCard, className: "bg-success/15 text-success" },
   end: { label: "Acesso termina", icon: LogOut, className: "bg-destructive/10 text-destructive" },
+  courtesy: { label: "Cortesia termina", icon: Gift, className: "bg-warning/15 text-warning" },
 } as const;
 
 const when = (days: number) => (days === 0 ? "hoje" : days === 1 ? "amanhã" : `em ${days} dias`);

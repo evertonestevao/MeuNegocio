@@ -31,7 +31,7 @@ export interface UpcomingDate {
   companyName: string;
   date: string;
   daysLeft: number;
-  kind: "trial" | "charge" | "end";
+  kind: "trial" | "charge" | "end" | "courtesy";
 }
 
 export interface AdminPulse {
@@ -84,12 +84,15 @@ export function buildPulse(companies: PulseCompany[], subscriptions: PulseSubscr
     .flatMap((company): UpcomingDate[] => {
       const subscription = byCompany.get(company.id);
       if (!subscription?.current_period_end || !["trialing", "active"].includes(subscription.status)) return [];
+      // Cortesia com prazo: o fim gravado é a meia-noite (Brasília) depois do último dia; a data é o último dia.
+      const courtesy = isCourtesyWithDeadline(subscription as Subscription);
+      if (courtesy && !hasPlanAccess(subscription as Subscription, now)) return [];
       // O gateway grava a data civil perto da meia-noite UTC: a data é a do próprio texto.
-      const date = subscription.current_period_end.slice(0, 10);
+      const date = courtesy ? courtesyLastDay(subscription.current_period_end) : subscription.current_period_end.slice(0, 10);
       if (date < today || date > limit) return [];
       // Plano em ciclo com a renovação desligada: as parcelas seguem; o acesso só acaba no fim do ciclo.
       const ending = subscription.cancel_at_period_end || (!subscription.renews && (!subscription.term_ends_at || subscription.term_ends_at.slice(0, 10) <= date));
-      const kind = subscription.status === "trialing" ? "trial" : ending ? "end" : "charge";
+      const kind = courtesy ? "courtesy" : subscription.status === "trialing" ? "trial" : ending ? "end" : "charge";
       return [{ companyId: company.id, companyName: company.name, date, daysLeft: Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000), kind }];
     })
     .toSorted((a, b) => a.date.localeCompare(b.date) || a.companyName.localeCompare(b.companyName, "pt-BR"))
