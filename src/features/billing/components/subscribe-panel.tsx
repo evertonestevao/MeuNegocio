@@ -32,6 +32,8 @@ export interface SubscribePlan {
   exclusive: boolean;
   /** Plano piloto: sem cobrança e sem gateway, ativado direto. */
   noCharge: boolean;
+  /** Plano sem cobrança com prazo: dias de cortesia (null = sem prazo). */
+  courtesyDays?: number | null;
   /** Selo de destaque em vigor ("Promocional"); null sem selo. */
   highlight?: string | null;
   /** Até quando o plano está à venda ("Disponível até 26/12"); null sem fim de venda. */
@@ -140,7 +142,9 @@ export function SubscribePanel({
               </span>
               <span className="text-xs text-muted-foreground">
                 {option.noCharge
-                  ? "Acesso liberado, sem cobrança."
+                  ? option.courtesyDays
+                    ? `Grátis por ${option.courtesyDays} dias, sem cartão.`
+                    : "Acesso liberado, sem cobrança."
                   : option.interval === "year"
                   ? `${option.termPayments}x de ${formatCents(option.monthlyCents)}/mês no cartão. Compromisso de ${option.termPayments} meses; renova sozinho${option.termPayments === 12 ? "" : ` ${termRenewalLabel(option.termPayments)}`}.`
                   : "Cobrança todo mês. Cancele quando quiser."}
@@ -196,7 +200,9 @@ export function SubscribePanel({
                 : `Assinar o plano ${plan.name}`}
         </Button>
         <p className="text-center text-sm text-muted-foreground">
-          {noCharge
+          {noCharge && plan.courtesyDays
+            ? `Nada é cobrado. Sua cortesia vai até ${firstChargeDate(plan.courtesyDays)}; depois disso, você escolhe o plano para continuar, e os seus dados ficam guardados.`
+            : noCharge
             ? "Nada é cobrado. Quando este acesso terminar, você escolhe o plano para continuar, e os seus dados ficam guardados."
             : withTrial
             ? `Nada é cobrado hoje. A primeira cobrança de ${formatCents(plan.monthlyCents)}${plan.interval === "year" ? ` (1ª de ${plan.termPayments} ${plan.termPayments === 1 ? "parcela" : "parcelas"})` : ""} será em ${firstChargeDate(trialDays)}. Cancele antes e não pague nada.`

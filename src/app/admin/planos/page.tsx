@@ -150,9 +150,15 @@ export default async function PlansPage() {
                       </Badge>
                     </li>
                   ) : null}
-                  <li>
-                    <Badge variant="outline">{plan.trial_days > 0 ? `Teste grátis: ${plan.trial_days} dias` : "Sem teste grátis"}</Badge>
-                  </li>
+                  {plan.price_cents === 0 && plan.code !== "free" ? (
+                    <li>
+                      <Badge variant="outline">{plan.courtesy_days ? `Cortesia: ${plan.courtesy_days} dias` : "Cortesia sem prazo"}</Badge>
+                    </li>
+                  ) : (
+                    <li>
+                      <Badge variant="outline">{plan.trial_days > 0 ? `Teste grátis: ${plan.trial_days} dias` : "Sem teste grátis"}</Badge>
+                    </li>
+                  )}
                   <li>
                     <Badge variant="outline">Pagamento: {plan.payment_methods.map(paymentMethodLabel).join(", ")}</Badge>
                   </li>

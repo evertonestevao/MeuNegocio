@@ -404,6 +404,22 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: ["owner"],
   },
   {
+    slug: "cortesia-com-prazo",
+    title: "O que acontece quando a cortesia acaba",
+    category: "conta",
+    summary: "Até quando você usa de graça, os avisos e como escolher o plano para continuar.",
+    steps: [
+      "Abra Configurações › Assinatura (só o proprietário): no topo aparece Cortesia até, com a data do último dia.",
+      "Nos últimos 3 dias, uma faixa no topo do sistema avisa quantos dias faltam. Dois dias antes do fim, chega também um e-mail.",
+      "Para continuar sem interrupção, toque em Escolher meu plano, escolha o plano e cadastre o cartão. A cobrança começa no dia em que você assinar.",
+      "Se não escolher, no dia seguinte ao último dia o acesso pausa e o sistema abre a tela de planos. É só assinar e tudo volta como estava.",
+    ],
+    tips: ["Seus orçamentos, sua agenda e seu financeiro continuam guardados mesmo com o acesso pausado.", "A cortesia não tem o que cancelar: ela termina sozinha, sem cobrança."],
+    keywords: ["cortesia", "grátis", "gratuito", "prazo", "acabou", "pausado", "escolher plano", "assinar", "cartão"],
+    screens: ["/dashboard/billing"],
+    roles: ["owner"],
+  },
+  {
     slug: "ajuda",
     title: "Como usar a Central de Ajuda",
     category: "conta",

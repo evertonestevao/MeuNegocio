@@ -4,6 +4,7 @@ import type { PaymentGateway } from "@/adapters/payment/PaymentGateway";
 import type { NormalizedPaymentEvent } from "@/types/billing";
 import type { Plan, Subscription } from "@/types/database";
 import { isBetterPlanForOwner, isNoChargePlan, planMonthlyCents, planTermPayments } from "@/config/planFeatures";
+import { todayInTimezone } from "@/lib/dates";
 
 /**
  * Regras de negócio de billing. Sem I/O direto: o repositório é injetado,
@@ -31,6 +32,10 @@ export interface BillingRepository {
   activatePilot(params: { companyId: string; planId: string; userId: string }): Promise<Subscription>;
   /** Encerra o piloto: a assinatura vai para o histórico e o e-mail dos proprietários sai da lista do plano. */
   endPilot(params: { companyId: string; actorId: string }): Promise<EndedPilot>;
+  /** Prorroga a cortesia com prazo em N dias (contados de hoje, se já venceu). */
+  extendCourtesy(params: { companyId: string; days: number }): Promise<Subscription>;
+  /** Planos de cortesia com prazo que o proprietário da empresa já usou: não voltam para ele. */
+  usedCourtesyPlanIds(companyId: string): Promise<string[]>;
 }
 
 /** O que o encerramento do piloto fez, para a auditoria. */
@@ -86,6 +91,8 @@ export interface AccessState {
   trialEndsAt: string | null;
   /** Ainda não usou o teste grátis. */
   trialAvailable: boolean;
+  /** Cortesia com prazo em andamento: último dia de uso (AAAA-MM-DD, Brasília). */
+  courtesyEndsOn: string | null;
 }
 
 export function trialEndsAt(now: Date = new Date()): string {
@@ -104,6 +111,37 @@ export function isPilotSubscription(subscription: Subscription | null): boolean 
     !subscription.external_subscription_id &&
     subscription.current_period_end === null
   );
+}
+
+/**
+ * Cortesia com prazo: sem cobrança, sem gateway e com data de fim. Não renova: no dia seguinte ao último
+ * dia o acesso pausa sozinho e a empresa escolhe um plano pago. O super admin prorroga ou encerra antes.
+ */
+export function isCourtesyWithDeadline(subscription: Subscription | null): boolean {
+  return (
+    subscription !== null &&
+    subscription.is_courtesy === true &&
+    subscription.status === "active" &&
+    !subscription.external_subscription_id &&
+    subscription.current_period_end !== null
+  );
+}
+
+export const COURTESY_TIMEZONE = "America/Sao_Paulo";
+
+/** Último dia de uso da cortesia: o fim é a meia-noite (Brasília) seguinte a ele. */
+export function courtesyLastDay(periodEnd: string): string {
+  return todayInTimezone(COURTESY_TIMEZONE, new Date(Date.parse(periodEnd) - 1000));
+}
+
+/** Dias de prorrogação que o super admin pode dar de uma vez. */
+export const COURTESY_EXTENSION_DAYS = 7;
+/** A faixa "sua cortesia acaba em..." aparece nos últimos dias. */
+export const COURTESY_BANNER_DAYS = 3;
+
+/** Dias que faltam até o último dia da cortesia: 0 = hoje é o último dia. */
+export function courtesyDaysLeft(lastDay: string, now: Date = new Date()): number {
+  return Math.round((Date.parse(lastDay) - Date.parse(todayInTimezone(COURTESY_TIMEZONE, now))) / 86_400_000);
 }
 
 /** Status de assinatura que dão acesso às features do plano. */
@@ -514,6 +552,7 @@ export function createBillingService(repo: BillingRepository) {
       inCardlessTrial: cardless,
       trialEndsAt: cardless ? subscription!.current_period_end : null,
       trialAvailable: !(await repo.ownerHasSubscriptionHistory(companyId)),
+      courtesyEndsOn: hasAccess && isCourtesyWithDeadline(subscription) ? courtesyLastDay(subscription!.current_period_end!) : null,
     };
   }
 
@@ -531,6 +570,19 @@ export function createBillingService(repo: BillingRepository) {
   /** Encerra o piloto da empresa. Os dados dela ficam como estão; sem assinatura válida, ela cai em /assinar. */
   async function endPilot(companyId: string, actorId: string): Promise<EndedPilot> {
     return repo.endPilot({ companyId, actorId });
+  }
+
+  /** Prorroga a cortesia com prazo. 1 a 90 dias; o banco confere de novo. */
+  async function extendCourtesy(companyId: string, days: number): Promise<Subscription> {
+    if (!Number.isInteger(days) || days < 1 || days > 90) throw new AppError("validation_error", "Prorrogue de 1 a 90 dias.");
+    return repo.extendCourtesy({ companyId, days });
+  }
+
+  /** Planos sem cobrança que a empresa pode ativar: some a cortesia com prazo que o proprietário já usou. */
+  async function courtesyPlansAvailable<T extends { id: string; noCharge: boolean }>(companyId: string, plans: T[]): Promise<T[]> {
+    if (!plans.some((plan) => plan.noCharge)) return plans;
+    const used = new Set(await repo.usedCourtesyPlanIds(companyId));
+    return plans.filter((plan) => !plan.noCharge || !used.has(plan.id));
   }
 
   /**
@@ -663,6 +715,9 @@ export function createBillingService(repo: BillingRepository) {
     if (isPilotSubscription(subscription)) {
       throw new AppError("conflict", "O seu acesso é liberado, sem cobrança, e não há o que cancelar. Quem o encerra é o suporte.");
     }
+    if (isCourtesyWithDeadline(subscription)) {
+      throw new AppError("conflict", "A cortesia termina sozinha, sem cobrança. Não há nada a cancelar.");
+    }
     if (isCardlessTrial(subscription)) {
       throw new AppError("conflict", "O teste grátis termina sozinho, sem cobrança. Não há nada a cancelar.");
     }
@@ -709,6 +764,8 @@ export function createBillingService(repo: BillingRepository) {
     startCardlessTrial,
     activatePilot,
     endPilot,
+    extendCourtesy,
+    courtesyPlansAvailable,
     getEffectivePlan,
     canAccessFeature,
     getFeatureLimit,

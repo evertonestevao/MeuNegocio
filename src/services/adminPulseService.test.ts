@@ -77,3 +77,22 @@ describe("lista e filtros de empresas", () => {
     for (const value of ["xyz", "toString", undefined]) expect(parseCompanyFilter(value)).toBeNull();
   });
 });
+
+describe("cortesias que terminam", () => {
+  // NOW = 01/12 15h em Brasília. Cortesia até 05/12 (fim 06/12 03:00 UTC) e outra até 20/12.
+  const courtesy = (company_id: string, end: string) =>
+    sub(company_id, { is_courtesy: true, renews: false, gateway_provider: null, current_period_end: end, plan: { name: "Cortesia" } });
+  const companies = ["a", "b", "c"].map((id) => company(id));
+  const subs = [courtesy("a", "2026-12-06T03:00:00Z"), courtesy("b", "2026-12-21T03:00:00Z"), sub("c", { gateway_provider: null, current_period_end: null, is_courtesy: true })];
+
+  it("lista só a cortesia com prazo cujo último dia cai nos próximos 7 dias, com a data", () => {
+    const { items } = buildCompanyList(companies, subs, "cortesias-terminando", NOW);
+    expect(items.map((item) => [item.id, item.courtesyEndsOn])).toEqual([["a", "2026-12-05"]]);
+    expect(buildPulse(companies, subs, NOW).courtesiesEnding).toBe(1);
+  });
+
+  it("a cortesia com prazo conta como sem cobrança, e vencida vira sem plano", () => {
+    expect(situationOf(subs[0], NOW)).toBe("courtesy");
+    expect(situationOf(subs[0], new Date("2026-12-06T03:00:00Z"))).toBe("none");
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EmailMessage } from "@/adapters/email/EmailProvider";
 import { brand } from "@/config/brand";
-import { createTrialEndingService, trialEndingEmail, type TrialEndingNotice } from "./trialEndingService";
+import { courtesyEndingEmail, createTrialEndingService, trialEndingEmail, type TrialEndingNotice } from "./trialEndingService";
 
 const APP = "https://app.exemplo.com.br/";
 
@@ -52,6 +52,28 @@ describe("e-mail do fim do teste", () => {
     expect(trialEndingEmail(notice({ ownerName: "   " }), APP).text).toContain("Olá!");
     const html = trialEndingEmail(notice({ ownerName: "<script>alert(1)</script> Ana" }), APP).html;
     expect(html).not.toContain("<script>");
+  });
+});
+
+describe("e-mail do fim da cortesia", () => {
+  it("diz o último dia, que os dados ficam e leva à escolha do plano", () => {
+    const email = courtesyEndingEmail(notice({ trialEndsOn: "2026-12-23" }), APP);
+    expect(email.subject).toBe(`Sua cortesia do ${brand.name} acaba em 2 dias`);
+    for (const body of [email.text!, email.html]) {
+      expect(body).toContain("Olá, Maria!");
+      expect(body).toContain("23/12/2026");
+      expect(body).toContain("escolha o seu plano");
+      expect(body).toContain("https://app.exemplo.com.br/assinar");
+    }
+    expect(email.html).toContain("Escolher meu plano");
+    expect(`${email.html} ${email.text}`).not.toMatch(/respond|teste grátis/i);
+  });
+
+  it("na rotina, a cortesia recebe o e-mail dela e o teste o do teste", async () => {
+    const { service, sent } = setup([notice(), notice({ kind: "courtesy", subscriptionId: "s2", ownerEmail: "jose@exemplo.com" })]);
+    expect(await service.run()).toMatchObject({ subscriptions: 2, sent: 2 });
+    expect(sent.find((message) => message.to === "maria@exemplo.com")?.subject).toMatch(/teste grátis/);
+    expect(sent.find((message) => message.to === "jose@exemplo.com")?.subject).toMatch(/cortesia/);
   });
 });
 

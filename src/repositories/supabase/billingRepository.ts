@@ -84,6 +84,9 @@ export function createSupabaseBillingRepository(client: SupabaseClient): Billing
       if (error) {
         if (error.code === "P0002") throw new AppError("not_found", "Plano não encontrado", error);
         if (error.code === "42501") throw new AppError("forbidden", "Só o proprietário ativa o plano", error);
+        if (error.message === "courtesy_used") {
+          throw new AppError("conflict", "Você já usou a cortesia deste plano. Escolha um dos planos pagos.", error);
+        }
         if (error.message === "already_subscribed") {
           throw new AppError("conflict", "A empresa já tem uma assinatura com acesso.", error);
         }
@@ -100,6 +103,21 @@ export function createSupabaseBillingRepository(client: SupabaseClient): Billing
       }
       const result = data as { subscription_id: string; plan_id: string; removed_emails: string[] };
       return { subscriptionId: result.subscription_id, planId: result.plan_id, removedEmails: result.removed_emails };
+    },
+
+    async extendCourtesy({ companyId, days }) {
+      const { data, error } = await client.rpc("extend_courtesy", { p_company_id: companyId, p_days: days }).single<Subscription>();
+      if (error) {
+        if (error.code === "P0002") throw new AppError("not_found", "Esta empresa não está numa cortesia com prazo", error);
+        throw new AppError("internal_error", "Falha ao prorrogar a cortesia", error);
+      }
+      return data;
+    },
+
+    async usedCourtesyPlanIds(companyId) {
+      const { data, error } = await client.rpc("owner_used_courtesy_plans", { p_company_id: companyId });
+      if (error) throw new AppError("internal_error", "Falha ao ler as cortesias usadas", error);
+      return ((data ?? []) as string[]).map(String);
     },
 
     async insertSubscription(data) {

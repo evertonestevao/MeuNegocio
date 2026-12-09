@@ -25,6 +25,8 @@ export interface PlanInput {
   saleEndsOn: string | null;
   paymentMethods: string[];
   trialDays: number;
+  /** Só no plano sem cobrança: dias de cortesia (1 a 365). null ou ausente = sem prazo. */
+  courtesyDays?: number | null;
   /** false = plano privado, visível só para os e-mails liberados. */
   isPublic: boolean;
   /** Mensal ou anual. Definido na criação; na edição vale o do plano. */
@@ -169,6 +171,14 @@ export function createPlanService(repo: PlanRepository) {
     }
     if (!Number.isInteger(input.trialDays) || input.trialDays < 0 || input.trialDays > 90) {
       throw new AppError("validation_error", "Dias de teste: use um número de 0 a 90");
+    }
+    if (input.courtesyDays != null) {
+      if (!Number.isInteger(input.courtesyDays) || input.courtesyDays < 1 || input.courtesyDays > 365) {
+        throw new AppError("validation_error", "Dias de cortesia: use um número de 1 a 365, ou deixe vazio para não ter prazo");
+      }
+      if (input.priceCents > 0) {
+        throw new AppError("validation_error", "Dias de cortesia só valem no plano sem cobrança (preço 0). Deixe o campo vazio");
+      }
     }
     const today = todayInTimezone(PLAN_TIMEZONE);
     // Selo com data que já passou nem chegaria a aparecer.

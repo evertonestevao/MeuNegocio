@@ -7,6 +7,7 @@ import { AttentionList } from "@/features/admin-overview/components/attention-li
 import { OverviewTiles } from "@/features/admin-overview/components/overview-tiles";
 import { getAdminOverview, getAdminPulse } from "@/server/adminOverview";
 import { getPlatformAdminId } from "@/server/plans";
+import { withCourtesyAttention } from "@/services/adminOverviewService";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
@@ -40,7 +41,7 @@ export default async function AdminOverviewPage() {
         <h2 id="atencao" className="text-sm font-semibold text-muted-foreground">
           Precisa da sua atenção
         </h2>
-        <AttentionList items={overview.attention} />
+        <AttentionList items={withCourtesyAttention(overview.attention, pulse.courtesiesEnding)} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="plataforma">

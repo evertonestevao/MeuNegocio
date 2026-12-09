@@ -10,7 +10,8 @@ import { requirePlatformAdmin } from "@/server/plans";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { getSupabaseAdminClient } from "@/server/supabase-admin";
 import { createSupabaseBillingRepository } from "@/repositories/supabase/billingRepository";
-import { createBillingService } from "@/services/billingService";
+import { COURTESY_EXTENSION_DAYS, courtesyLastDay, createBillingService } from "@/services/billingService";
+import { formatDate } from "@/lib/dates";
 import { createCompanyProvisioningService, provisionCompanySchema } from "@/services/companyProvisioningService";
 import { toActionError, type ActionState } from "./action-state";
 
@@ -57,11 +58,37 @@ export async function setCompanySuspensionAction(_prev: ActionState | undefined,
  * Encerra o plano piloto da empresa. Nada dela é apagado: a assinatura vai para o histórico, o e-mail do
  * proprietário sai da lista do plano e, no próximo acesso, a empresa cai em /assinar com os dados guardados.
  */
+/** Prorroga a cortesia com prazo da empresa em +7 dias (vencida, conta de hoje). Só o super admin. */
+export async function extendCourtesyAction(_prev: ActionState | undefined, formData: FormData): Promise<ActionState> {
+  try {
+    await requirePlatformAdmin();
+    const companyId = z.uuid().parse(formData.get("companyId"));
+    const subscription = await createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient())).extendCourtesy(
+      companyId,
+      COURTESY_EXTENSION_DAYS,
+    );
+    const endsOn = courtesyLastDay(subscription.current_period_end!);
+    await recordAudit({
+      companyId,
+      action: "subscription.courtesy_extended",
+      entityType: "subscription",
+      entityId: subscription.id,
+      metadata: { days: COURTESY_EXTENSION_DAYS, ends_on: endsOn },
+    });
+    revalidatePath(`/admin/empresas/${companyId}`);
+    revalidatePath("/admin/empresas");
+    return { success: `Cortesia prorrogada até ${formatDate(endsOn)}.` };
+  } catch (err) {
+    if (err instanceof z.ZodError) return { error: "Empresa inválida." };
+    return toActionError(err);
+  }
+}
+
 export async function endPilotAction(_prev: ActionState | undefined, formData: FormData): Promise<ActionState> {
   try {
     const adminId = await requirePlatformAdmin();
     const companyId = z.uuid().parse(formData.get("companyId"));
-    if (formData.get("confirm") !== "on") return { error: "Marque a confirmação para encerrar o piloto." };
+    if (formData.get("confirm") !== "on") return { error: "Marque a confirmação para encerrar a cortesia." };
     const ended = await createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient())).endPilot(companyId, adminId);
     await recordAudit({
       companyId,
@@ -72,7 +99,7 @@ export async function endPilotAction(_prev: ActionState | undefined, formData: F
     });
     revalidatePath(`/admin/empresas/${companyId}`);
     revalidatePath("/admin/empresas");
-    return { success: "Piloto encerrado. No próximo acesso, a empresa escolhe o plano." };
+    return { success: "Cortesia encerrada. No próximo acesso, a empresa escolhe o plano." };
   } catch (err) {
     if (err instanceof z.ZodError) return { error: "Empresa inválida." };
     return toActionError(err);

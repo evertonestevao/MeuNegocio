@@ -78,6 +78,7 @@ export interface PlanFormValues {
   saleEndsOn: string | null;
   paymentMethods: string[];
   trialDays: number;
+  courtesyDays: number | null;
   isPublic: boolean;
   billingInterval: "month" | "year";
   termPayments: number;
@@ -111,6 +112,17 @@ function parseTrialDays(formData: FormData): number {
   return Number(text);
 }
 
+/** Dias de cortesia (só no plano sem cobrança): vazio = sem prazo; inteiro de 1 a 365. */
+function parseCourtesyDays(formData: FormData): number | null {
+  const raw = formData.get("courtesyDays");
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (text === "") return null;
+  if (!/^\d{1,3}$/.test(text) || Number(text) < 1 || Number(text) > 365) {
+    throw new z.ZodError([{ code: "custom", path: ["courtesyDays"], message: "Dias de cortesia: use um número de 1 a 365, ou deixe vazio para não ter prazo." }]);
+  }
+  return Number(text);
+}
+
 export function parsePlanForm(formData: FormData): PlanFormValues {
   const fields = planFieldsSchema.parse({
     name: formData.get("name"),
@@ -132,6 +144,7 @@ export function parsePlanForm(formData: FormData): PlanFormValues {
     features: parsePlanFeatures(formData),
     paymentMethods,
     trialDays: parseTrialDays(formData),
+    courtesyDays: parseCourtesyDays(formData),
     isPublic: formData.get("isPrivate") !== "on",
     billingInterval,
     termPayments: parseTermPayments(formData, billingInterval),

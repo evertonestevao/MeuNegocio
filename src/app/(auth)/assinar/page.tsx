@@ -20,7 +20,9 @@ import { getDemoProfile } from "@/server/demo/mode";
 import { isOnboardingPending } from "@/server/signupFlow";
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { getActiveTenant } from "@/server/tenant";
-import { CARDLESS_TRIAL_OFFERED } from "@/services/billingService";
+import { createSupabaseBillingRepository } from "@/repositories/supabase/billingRepository";
+import { getSupabaseAdminClient } from "@/server/supabase-admin";
+import { CARDLESS_TRIAL_OFFERED, createBillingService } from "@/services/billingService";
 import { permissionService } from "@/services/permissionService";
 import type { Plan } from "@/types/database";
 
@@ -42,8 +44,10 @@ export default async function SubscribePage() {
   if (active.suspended_at) redirect("/empresa-suspensa");
 
   const access = await getCompanyAccess(active.id);
-  // Com acesso pago ou teste com cartão, não há o que assinar aqui. No teste sem cartão, dá para assinar antes do fim.
-  if (access.hasAccess && !access.inCardlessTrial) redirect("/dashboard");
+  // Com acesso pago ou teste com cartão, não há o que assinar aqui. No teste sem cartão e na cortesia com
+  // prazo, dá para escolher o plano antes do fim.
+  const inCourtesy = access.courtesyEndsOn !== null;
+  if (access.hasAccess && !access.inCardlessTrial && !inCourtesy) redirect("/dashboard");
 
   const { data, error } = await client.from("plans").select("*").is("deleted_at", null).eq("is_active", true);
   if (error) throw new AppError("internal_error", "Falha ao listar planos", error);
@@ -53,7 +57,7 @@ export default async function SubscribePage() {
   // A oferta de referência (destaque, lista do que inclui, economia do anual) usa só os públicos.
   const publicForSale = forSale.filter((plan) => plan.is_public);
   // Mensal e anual: o mensal primeiro, porque é ele que tem o teste com cartão. Dentro de cada um, o exclusivo vem antes.
-  const plans = forSale
+  const offered = forSale
     .map((plan) => ({
       id: plan.id,
       name: plan.name,
@@ -67,10 +71,15 @@ export default async function SubscribePage() {
       included: planOfferLines(plan.features),
       exclusive: !plan.is_public,
       noCharge: isNoChargePlan(plan),
+      courtesyDays: plan.courtesy_days ?? null,
       highlight: activePlanHighlight(plan, todayInTimezone(PLAN_TIMEZONE)),
       availability: planAvailabilityNotice(plan, todayInTimezone(PLAN_TIMEZONE)),
     }))
     .toSorted((a, b) => Number(a.interval === "year") - Number(b.interval === "year") || Number(b.exclusive) - Number(a.exclusive));
+  // A cortesia com prazo vale uma vez por proprietário; durante ela, só os planos pagos.
+  const plans = inCourtesy
+    ? offered.filter((plan) => !plan.noCharge)
+    : await createBillingService(createSupabaseBillingRepository(getSupabaseAdminClient())).courtesyPlansAvailable(active.id, offered);
 
   const canSubscribe = permissionService.canManageBilling(active.role);
   const gateway = getPaymentGateway();
@@ -88,6 +97,8 @@ export default async function SubscribePage() {
           <p className="text-base text-muted-foreground">
             {access.inCardlessTrial && access.trialEndsAt
               ? `Seu teste grátis vai até ${formatDate(access.trialEndsAt.slice(0, 10))}. Assine agora e continue sem interrupção.`
+              : access.courtesyEndsOn
+              ? `Sua cortesia vai até ${formatDate(access.courtesyEndsOn)}. Escolha o seu plano para continuar sem interrupção: a cobrança começa no dia em que você assinar.`
               : ended
                 ? `O acesso da ${active.name} está pausado. Seus dados continuam guardados: assine e tudo volta como estava.`
                 : inSignup
@@ -119,7 +130,7 @@ export default async function SubscribePage() {
           </Card>
         )}
 
-        {access.inCardlessTrial ? (
+        {access.inCardlessTrial || inCourtesy ? (
           <Link href="/dashboard" className="self-center text-sm font-medium text-primary hover:underline">
             Voltar ao sistema
           </Link>

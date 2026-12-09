@@ -37,7 +37,7 @@ export function EndPilotForm({ companyId, planName }: { companyId: string; planN
       </label>
       <div>
         <Button type="submit" variant="destructive" disabled={pending}>
-          {pending ? "Encerrando..." : "Encerrar piloto"}
+          {pending ? "Encerrando..." : "Encerrar cortesia"}
         </Button>
       </div>
     </form>

@@ -81,6 +81,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "expense_installment.unpaid": "Pagamento de conta desfeito",
   "subscription.pilot_started": "Acesso sem cobrança ativado",
   "subscription.pilot_ended": "Acesso sem cobrança encerrado",
+  "subscription.courtesy_extended": "Cortesia prorrogada",
   "data.exported": "Cópia dos dados baixada",
   "subscription.checkout_started": "Contratação iniciada",
   "subscription.ended_by_refund": "Assinatura encerrada por estorno",

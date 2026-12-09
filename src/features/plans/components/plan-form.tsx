@@ -211,6 +211,19 @@ export function PlanForm({ plan, action, submitLabel, onSaved }: { plan?: Plan; 
               placeholder={String(DEFAULT_TRIAL_DAYS)}
             />
           </Field>
+          <Field
+            id={`${idPrefix}-courtesy`}
+            label="Dias de cortesia"
+            hint="Só no plano sem cobrança (preço 0). Ex.: 14 = usa de graça por 14 dias e depois escolhe um plano pago. Vazio = sem prazo."
+          >
+            <Input
+              id={`${idPrefix}-courtesy`}
+              name="courtesyDays"
+              inputMode="numeric"
+              defaultValue={plan?.courtesy_days != null ? String(plan.courtesy_days) : ""}
+              placeholder="Sem prazo"
+            />
+          </Field>
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label>Meios de pagamento</Label>
             <div className="flex flex-col gap-2 pt-1">

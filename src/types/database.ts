@@ -106,6 +106,8 @@ export interface Plan {
   payment_methods: string[];
   /** Dias de teste grátis antes da 1ª cobrança. 0 = sem teste. Padrão 7. */
   trial_days: number;
+  /** Plano sem cobrança: dias de cortesia (1 a 365). null = sem prazo, até o super admin encerrar. */
+  courtesy_days?: number | null;
   /** Cobranças mensais do ciclo do plano anual (1 a 12; padrão 12). No mensal vale 12 e é ignorado. Não muda depois de criado. */
   term_payments: number;
   /** Plano privado (false) só aparece para os e-mails liberados pelo super admin. */
@@ -492,6 +494,8 @@ export interface Subscription {
   scheduled_external_subscription_id: string | null;
   /** Fim do ciclo contratado (plano em parcelas, com fidelidade). Nulo no mensal. */
   term_ends_at: string | null;
+  /** Cortesia (plano sem cobrança), com ou sem prazo. */
+  is_courtesy?: boolean;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
