@@ -1071,6 +1071,19 @@ describe("troca de plano", () => {
     expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-q", term_ends_at: addMonths(periodEnd, 3), renews: true });
   });
 
+  it("plano de cortesia (público ou privado, com ou sem prazo) nunca entra na troca", async () => {
+    const { service, gateway, calls, state } = setup();
+    const courtesies = [
+      makePlan({ id: "c-publica", code: "cortesia-14", price_cents: 0, is_public: true, courtesy_days: 14 }),
+      makePlan({ id: "c-privada", code: "piloto", price_cents: 0, is_public: false, courtesy_days: null }),
+    ];
+    for (const courtesy of courtesies) {
+      await expect(service.scheduleSwitch(COMPANY, courtesy, gateway)).rejects.toMatchObject({ code: "validation_error" });
+    }
+    expect(calls).toEqual([]);
+    expect(state.subscriptions[0]).toMatchObject({ plan_id: "plan-m", scheduled_plan_id: null });
+  });
+
   it("recusa plano pior ou igual, troca já agendada e assinatura sem renovação", async () => {
     const { service, gateway } = setup();
     await expect(service.scheduleSwitch(COMPANY, worse, gateway)).rejects.toThrow();
