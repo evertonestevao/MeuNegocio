@@ -30,7 +30,7 @@ interface InRow {
   received_on: string;
   received_cents: number;
   method: PaymentMethod | null;
-  quote: { number: number; title: string | null; client: Named } | null;
+  quote: { number: number; title: string | null; invoice_number?: string | null; client: Named } | null;
 }
 type PageResult = PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
 
@@ -75,7 +75,7 @@ export function createSupabaseReportRepository(client: SupabaseClient): ReportRe
       const rows = await readAll<InRow>((start, end) =>
         client
           .from("receivables")
-          .select("id, received_on, received_cents, method, quote:quotes(number, title, client:clients(name))")
+          .select("id, received_on, received_cents, method, quote:quotes(number, title, invoice_number, client:clients(name))")
           .eq("company_id", companyId)
           .is("deleted_at", null)
           .gte("received_on", from)
@@ -88,7 +88,9 @@ export function createSupabaseReportRepository(client: SupabaseClient): ReportRe
         id: row.id,
         date: row.received_on,
         direction: "in" as const,
-        description: row.quote ? `Orçamento #${String(row.quote.number).padStart(4, "0")}${row.quote.title ? ` · ${row.quote.title}` : ""}` : "Recebimento",
+        description: row.quote
+          ? `Orçamento #${String(row.quote.number).padStart(4, "0")}${row.quote.title ? ` · ${row.quote.title}` : ""}${row.quote.invoice_number ? ` · NF ${row.quote.invoice_number}` : ""}`
+          : "Recebimento",
         party: row.quote?.client?.name ?? null,
         category: null,
         method: row.method,

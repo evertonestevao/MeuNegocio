@@ -43,6 +43,9 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
         const pattern = (value: string) => JSON.stringify(`%${value.replace(/[%_\\]/g, "\\$&")}%`);
         const { text } = searchTerms(search);
         const conditions = [`search_text.ilike.${pattern(text)}`];
+        // Nota fiscal, digitada como está ("1234" ou "NF 1234").
+        const invoice = search.trim().replace(/^nf\s*/i, "");
+        if (invoice) conditions.push(`invoice_number.ilike.${pattern(invoice)}`);
         // Número do orçamento ou da obra; com a palavra na frente ("obra 129"), só o da obra.
         const number = /^(obra|os|servi[cç]o|contrato)?\s*#?\s*0*(\d{1,9})$/i.exec(search.trim());
         if (number) {
@@ -131,6 +134,11 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
 
     async setWorkNumber(companyId, quoteId, number) {
       const { error } = await client.rpc("set_quote_work_number", { p_company_id: companyId, p_quote_id: quoteId, p_number: number });
+      if (error) fail(error);
+    },
+
+    async setInvoiceNumber(companyId, quoteId, invoiceNumber) {
+      const { error } = await client.rpc("set_quote_invoice_number", { p_company_id: companyId, p_quote_id: quoteId, p_invoice_number: invoiceNumber });
       if (error) fail(error);
     },
 

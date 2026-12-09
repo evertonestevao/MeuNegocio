@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { QuoteInput } from "@/features/quotes/schemas";
-import { closeQuoteSchema, publicResponseSchema, quoteSchema } from "@/features/quotes/schemas";
+import { closeQuoteSchema, invoiceNumberSchema, publicResponseSchema, quoteSchema } from "@/features/quotes/schemas";
 import type { ActorContext } from "@/server/actor";
 import type { QuoteItem } from "@/types/database";
 import { createQuoteService, estimateQuoteProfit, type QuoteRepository } from "./quoteService";
@@ -30,6 +30,7 @@ function makeRepo() {
     maxWorkNumber: vi.fn(async () => 0),
     workNumberInUse: vi.fn(async () => false),
     setWorkNumber: vi.fn(async () => undefined),
+    setInvoiceNumber: vi.fn(async () => undefined),
     get: vi.fn(async () => null),
     listItems: vi.fn(async () => []),
     listResponses: vi.fn(async () => []),
@@ -193,5 +194,23 @@ describe("número da obra", () => {
     await makeService(repo).setWorkNumber(MEMBER, "q1", 129);
     expect(repo.workNumberInUse).toHaveBeenCalledWith("co-1", 129, "q1");
     expect(repo.setWorkNumber).toHaveBeenCalledWith("co-1", "q1", 129);
+  });
+});
+
+describe("nota fiscal", () => {
+  it("só quem fecha orçamento informa; o member não", async () => {
+    const repo = makeRepo();
+    const service = makeService(repo);
+    await expect(service.setInvoiceNumber(MEMBER, "q1", "1234")).rejects.toMatchObject({ code: "forbidden" });
+    await service.setInvoiceNumber(OWNER, "q1", "1234");
+    expect(repo.setInvoiceNumber).toHaveBeenCalledWith("co-1", "q1", "1234");
+  });
+
+  it("valida o formato: letras, números, ponto, barra e traço; vazio tira", () => {
+    expect(invoiceNumberSchema.parse(" 001.234-5 ")).toBe("001.234-5");
+    expect(invoiceNumberSchema.parse("NF 12/2026")).toBe("NF 12/2026");
+    expect(invoiceNumberSchema.parse("")).toBeNull();
+    expect(() => invoiceNumberSchema.parse("12#34")).toThrow();
+    expect(() => invoiceNumberSchema.parse("1".repeat(31))).toThrow();
   });
 });

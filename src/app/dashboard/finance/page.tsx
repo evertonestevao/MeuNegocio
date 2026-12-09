@@ -343,7 +343,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                               #{formatQuoteNumber(revenue.quote_number)} · {revenue.quote_title ?? "Sem título"}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {formatDate(revenue.competence_date)} · {revenue.client_name} · cobrado {formatCents(revenue.amount_cents)}
+                              {formatDate(revenue.competence_date)} · {revenue.client_name}
+                              {revenue.invoice_number ? ` · NF ${revenue.invoice_number}` : ""} · cobrado {formatCents(revenue.amount_cents)}
                             </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end">

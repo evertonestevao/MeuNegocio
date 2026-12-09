@@ -26,6 +26,7 @@ export interface JourneyInput {
     closed_at: string | null;
     canceled_at?: string | null;
     total_cents: number;
+    invoice_number?: string | null;
   };
   /** Visitas ligadas ao orçamento (técnicas e de execução). */
   visits: VisitListItem[];
@@ -130,7 +131,7 @@ export function buildServiceJourney(input: JourneyInput): JourneyStep[] {
       key: "billing",
       title: "Faturamento",
       state: "done",
-      detail: `${formatCents(input.revenue.amount_cents)} em ${formatDate(input.revenue.competence_date)}`,
+      detail: `${formatCents(input.revenue.amount_cents)} em ${formatDate(input.revenue.competence_date)}${quote.invoice_number ? ` · NF ${quote.invoice_number}` : ""}`,
     });
   } else if (approved) {
     // Uma vez de cada: enquanto a execução corre, faturar vem depois.

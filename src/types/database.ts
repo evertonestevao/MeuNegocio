@@ -251,6 +251,8 @@ export interface Quote {
   number: number;
   /** Número da obra: só depois de aprovado, em sequência própria da empresa. */
   work_number?: number | null;
+  /** Número da nota fiscal do serviço (aprovado ou fechado); fica mesmo se o fechamento for desfeito. */
+  invoice_number?: string | null;
   client_id: string | null;
   location_id: string | null;
   title: string | null;

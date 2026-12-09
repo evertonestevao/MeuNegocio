@@ -62,6 +62,8 @@ export interface RevenueListItem {
   quote_number: number;
   quote_title: string | null;
   client_name: string | null;
+  /** Nota fiscal do serviço. */
+  invoice_number?: string | null;
 }
 
 export type ExpenseKind = "recurring" | "one_off" | "payroll" | "contractor";
@@ -194,6 +196,8 @@ export interface Receivable {
   received_on: string | null;
   received_cents: number | null;
   quote_number: number;
+  /** Nota fiscal do serviço. */
+  quote_invoice_number?: string | null;
   /** Número da obra do serviço (empresa que numera as obras). */
   quote_work_number?: number | null;
   quote_title: string | null;

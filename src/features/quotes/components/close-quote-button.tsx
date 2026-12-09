@@ -94,6 +94,12 @@ function PaymentPlanFields({ quoteId, totalCents, today, agreed, cardFees }: {
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`close-date-${quoteId}`}>Data de competência</Label>
           <Input id={`close-date-${quoteId}`} name="competenceDate" type="date" defaultValue={today} />
+          <p className="text-xs text-muted-foreground">Use a data em que a nota fiscal foi emitida.</p>
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor={`close-invoice-${quoteId}`}>Nº da nota fiscal (opcional)</Label>
+          <Input id={`close-invoice-${quoteId}`} name="invoiceNumber" maxLength={30} autoComplete="off" className="sm:max-w-60" placeholder="Ex.: 1234" />
+          <p className="text-xs text-muted-foreground">Dá para informar ou corrigir depois, no orçamento.</p>
         </div>
       </div>
 

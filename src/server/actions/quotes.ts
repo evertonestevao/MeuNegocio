@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { closeQuoteSchema, publicResponseSchema, quoteSchema, quoteTransitionSchema } from "@/features/quotes/schemas";
+import { closeQuoteSchema, invoiceNumberSchema, publicResponseSchema, quoteSchema, quoteTransitionSchema } from "@/features/quotes/schemas";
 import { clientIp } from "@/lib/clientIp";
 import { AppError } from "@/lib/errors";
 import { parseMoneyToCents } from "@/lib/money";
@@ -112,6 +112,31 @@ export async function setWorkNumberAction(
   }
 }
 
+/** Informar ou corrigir a nota fiscal do orçamento aprovado ou fechado. Vazio tira. */
+export async function setInvoiceNumberAction(
+  _prev: ActionState | undefined,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const quoteId = quoteIdFrom(formData);
+    const invoiceNumber = invoiceNumberSchema.parse(String(formData.get("invoiceNumber") ?? ""));
+    await (await getQuoteService()).setInvoiceNumber(actor, quoteId, invoiceNumber);
+    await recordAudit({
+      companyId: actor.companyId,
+      action: "quote.invoice_number_changed",
+      entityType: "quote",
+      entityId: quoteId,
+      metadata: invoiceNumber ? { invoice_number: invoiceNumber } : {},
+    });
+    refresh(quoteId);
+    revalidatePath("/dashboard/finance", "layout");
+    return { success: invoiceNumber ? "Nota fiscal salva" : "Nota fiscal removida" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
 const TRANSITIONS: Record<QuoteTransition, string> = {
   send: "Orçamento marcado como enviado",
   approve: "Orçamento marcado como aprovado",
@@ -167,7 +192,10 @@ export async function closeQuoteAction(
       installments: JSON.parse(String(formData.get("installments") ?? "[]")),
     });
     const service = await getQuoteService();
+    const invoiceNumber = invoiceNumberSchema.parse(String(formData.get("invoiceNumber") ?? ""));
     await service.close(actor, quoteId, input);
+    // Nota fiscal informada no fechamento (opcional); fica no orçamento.
+    if (invoiceNumber) await service.setInvoiceNumber(actor, quoteId, invoiceNumber);
     await recordAudit({
       companyId: actor.companyId,
       action: "quote.closed",

@@ -33,9 +33,10 @@ export function quoteHistoryLine(entry: QuoteHistoryEntry, timezone: string): Qu
   const by = byClient ? "Pelo cliente, no link" : entry.metadata.automatic ? "Pelo sistema, ao vencer a validade" : entry.user_name ? `Por ${entry.user_name}` : null;
   const requester = entry.metadata.requested_by?.trim();
   const workNumber = typeof entry.metadata.work_number === "string" ? entry.metadata.work_number : null;
+  const invoiceNumber = typeof entry.metadata.invoice_number === "string" ? entry.metadata.invoice_number : null;
   const text = entry.metadata.note?.trim();
   // Número da obra dado na aprovação ou trocado depois.
-  const note = [text ? `${NOTE_LABEL[entry.action] ?? "Observação"}: ${text}` : null, workNumber ? `Número: ${workNumber}` : null]
+  const note = [text ? `${NOTE_LABEL[entry.action] ?? "Observação"}: ${text}` : null, workNumber ? `Número: ${workNumber}` : null, invoiceNumber ? `Nota fiscal: ${invoiceNumber}` : null]
     .filter(Boolean)
     .join(" · ");
   return {

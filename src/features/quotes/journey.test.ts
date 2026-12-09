@@ -76,6 +76,8 @@ describe("do começo ao fim", () => {
     const steps = buildServiceJourney(input);
     expect(steps.find((step) => step.key === "execution")).toMatchObject({ state: "done", detail: "1 visita feita, a última em 10/11" });
     expect(steps.find((step) => step.key === "billing")?.state).toBe("done");
+    const billing = buildServiceJourney({ ...input, quote: { ...input.quote, invoice_number: "1234" } }).find((step) => step.key === "billing");
+    expect(billing?.detail.replace(/\s/g, " ")).toBe("R$ 5.000,00 em 12/11/2026 · NF 1234");
     expect(steps.find((step) => step.key === "payment")).toMatchObject({ state: "current" });
     expect(states({ ...input, receivedCents: 500000 }).payment).toBe("done");
   });

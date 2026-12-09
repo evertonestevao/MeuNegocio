@@ -56,15 +56,16 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Abra o orçamento aprovado (ou o serviço, em Serviços).",
       "Toque em Fechar e faturar (em Serviços, Concluir e faturar).",
-      "Confira o valor e a data de competência.",
+      "Confira o valor e a data de competência (a data em que a nota fiscal foi emitida). Se quiser, informe o Nº da nota fiscal.",
       "Escolha como o cliente vai pagar: à vista, entrada + parcelas, cartão parcelado ou personalizado.",
       "Confirme. As parcelas vão para Financeiro › Contas a receber.",
     ],
     tips: [
       "Só o proprietário e o administrador fecham serviços.",
       "Fechou errado? Desfazer fechamento volta o orçamento para aprovado e apaga as parcelas, inclusive as já recebidas.",
+      "A nota fiscal também pode ser informada ou corrigida depois, no orçamento, em Informar nota fiscal. Ela aparece no Financeiro, nas contas a receber e no extrato.",
     ],
-    keywords: ["fechar", "faturar", "concluir", "faturamento", "parcelas", "entrada", "competência"],
+    keywords: ["fechar", "faturar", "concluir", "faturamento", "parcelas", "entrada", "competência", "nota fiscal", "nf"],
     screens: [],
     roles: [...MANAGERS],
   },

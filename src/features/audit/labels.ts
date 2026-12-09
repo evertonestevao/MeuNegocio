@@ -57,6 +57,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "quote.close_undone": "Fechamento desfeito",
   "quote.tax_rate_changed": "Imposto do serviço alterado",
   "quote.work_number_changed": "Número da obra alterado",
+  "quote.invoice_number_changed": "Nota fiscal informada",
   "receivable.received": "Recebimento registrado",
   "receivable.receive_undone": "Recebimento desfeito",
   "receivable.rescheduled": "Parcela reagendada",

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { brand } from "@/config/brand";
 import { getDemoProfile } from "@/server/demo/mode";
-import { QuoteActions, WorkNumberButton } from "@/features/quotes/components/quote-actions";
+import { InvoiceNumberButton, QuoteActions, WorkNumberButton } from "@/features/quotes/components/quote-actions";
 import { formatWorkNumber, workWord } from "@/lib/workNumber";
 import { QuoteEditor } from "@/features/quotes/components/quote-editor";
 import { QUOTE_STATUS_VARIANT, QUOTE_STATUS_LABEL, formatQuoteNumber, quoteViewText } from "@/features/quotes/status";
@@ -138,6 +138,11 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           {workLabelText ? <Badge variant="info">{workLabelText}</Badge> : null}
           {word && (quote.status === "approved" || quote.status === "closed") ? (
             <WorkNumberButton quoteId={quote.id} word={word} current={quote.work_number ?? null} />
+          ) : null}
+          {(quote.status === "approved" || quote.status === "closed") && permissionService.canCloseQuotes(active.role) ? (
+            <InvoiceNumberButton quoteId={quote.id} current={quote.invoice_number ?? null} />
+          ) : quote.invoice_number ? (
+            <Badge variant="outline">NF {quote.invoice_number}</Badge>
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">{dates.join(" · ")}</p>
