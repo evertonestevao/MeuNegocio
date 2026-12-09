@@ -214,7 +214,7 @@ export function PlanForm({ plan, action, submitLabel, onSaved }: { plan?: Plan; 
           <Field
             id={`${idPrefix}-courtesy`}
             label="Dias de cortesia"
-            hint="Só no plano sem cobrança (preço 0). Ex.: 14 = usa de graça por 14 dias e depois escolhe um plano pago. Vazio = sem prazo."
+            hint="Só no plano sem cobrança (preço 0). Ex.: 14 = usa de graça por 14 dias e depois escolhe um plano pago. Vazio = sem prazo (aí o plano precisa ser privado). Com prazo e sem marcar privado, aparece para quem nunca usou o sistema."
           >
             <Input
               id={`${idPrefix}-courtesy`}
