@@ -85,6 +85,14 @@ export function ServiceListItemCard({
           ) : null}
         </div>
 
+        {item.billing && stage === "open" && item.billing.billedCents > 0 ? (
+          <p className="text-sm">
+            Faturado <span className="font-semibold tabular-nums">{formatCents(item.billing.billedCents)}</span> de{" "}
+            <span className="tabular-nums">{formatCents(item.billing.contractedCents)}</span>
+            <span className="text-muted-foreground"> · saldo {formatCents(Math.max(item.billing.contractedCents - item.billing.billedCents, 0))}</span>
+          </p>
+        ) : null}
+
         {cost ? (
           <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted/60 p-3 text-xs">
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -121,7 +129,17 @@ export function ServiceListItemCard({
           {expenseOptions ? (
             <NewExpenseButton options={expenseOptions} defaultDate={today} defaultQuoteId={quote.id} label="Lançar gasto" variant="outline" />
           ) : null}
-          {stage === "open" && canClose ? <CloseQuoteButton quoteId={quote.id} totalCents={quote.total_cents} today={today} label="Concluir e faturar" paymentPlan={quote.payment_plan ?? null} cardFees={cardFees} /> : null}
+          {stage === "open" && canClose && item.billing && item.billing.contractedCents > item.billing.billedCents ? (
+            <CloseQuoteButton
+              quoteId={quote.id}
+              totalCents={item.billing.contractedCents - item.billing.billedCents}
+              billedCents={item.billing.billedCents}
+              today={today}
+              label="Concluir e faturar"
+              paymentPlan={item.billing.billedCents > 0 ? null : (quote.payment_plan ?? null)}
+              cardFees={cardFees}
+            />
+          ) : null}
           {!expenseOptions && !(stage === "open" && canClose) ? (
             <Button variant="outline" nativeButton={false} render={<Link href={`/dashboard/quotes/${quote.id}`} />}>
               Abrir serviço

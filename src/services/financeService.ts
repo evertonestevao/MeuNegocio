@@ -11,7 +11,7 @@ import { permissionService } from "./permissionService";
 import { assessmentsWithoutQuote } from "./visitService";
 
 /**
- * Financeiro e tela de início. Faturado é o que foi vendido (orçamentos fechados, na competência);
+ * Financeiro e tela de início. Faturado é o que foi vendido (faturamentos dos orçamentos, inteiros ou por medição, na competência);
  * gastos, o que foi comprado (na data do gasto); recebido e pago, o dinheiro que entrou e saiu,
  * parcela a parcela. Caixa é o recebido menos o pago. A previsão fica à parte. Member e técnico
  * nunca recebem saldo nem gastos.
@@ -49,10 +49,12 @@ export function percentChange(current: number, previous: number): number | null 
   return Math.round(((current - previous) / previous) * 100);
 }
 
-/** O que pode entrar: nada disso está no saldo. */
-export function buildForecast(quotes: Pick<QuoteListItem, "status" | "total_cents">[]) {
+/** O que pode entrar: nada disso está no saldo. Do aprovado faturado por medição, só o saldo. */
+export function buildForecast(quotes: Pick<QuoteListItem, "status" | "total_cents" | "addenda_cents" | "billed_cents">[]) {
   const totalOf = (status: string) =>
-    quotes.filter((quote) => quote.status === status).reduce((total, quote) => total + quote.total_cents, 0);
+    quotes
+      .filter((quote) => quote.status === status)
+      .reduce((total, quote) => total + Math.max(quote.total_cents + (quote.addenda_cents ?? 0) - (quote.billed_cents ?? 0), 0), 0);
   const approvedCents = totalOf("approved");
   const sentCents = totalOf("sent");
   return { approvedCents, sentCents, possibleCents: approvedCents + sentCents };

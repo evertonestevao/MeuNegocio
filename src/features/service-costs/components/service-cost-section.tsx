@@ -26,6 +26,7 @@ export function ServiceCostSection({
   today,
   pdf,
   planned,
+  revenueHint = "Total do orçamento",
 }: {
   quoteId: string;
   cost: ServiceCost;
@@ -37,6 +38,8 @@ export function ServiceCostSection({
   pdf: ServiceCostPdfInput;
   /** O que foi orçado, para comparar com o realizado. */
   planned: { items: QuoteItem[]; discountCents: number; totalCents: number };
+  /** De onde vem o valor cobrado (orçamento, com aditivos, ou o faturado). */
+  revenueHint?: string;
 }) {
   const largest = cost.categories[0]?.totalCents ?? 0;
   const difference = cost.plannedCostCents === null ? null : cost.totalCostCents - cost.plannedCostCents;
@@ -59,7 +62,7 @@ export function ServiceCostSection({
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <MetricCard icon={Receipt} tone="info" label="Valor cobrado" value={formatCents(cost.revenueCents)} hint="Total do orçamento" />
+        <MetricCard icon={Receipt} tone="info" label="Valor cobrado" value={formatCents(cost.revenueCents)} hint={revenueHint} />
         <MetricCard
           icon={Wallet}
           tone="warning"

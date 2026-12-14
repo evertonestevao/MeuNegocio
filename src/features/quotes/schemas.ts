@@ -68,11 +68,33 @@ export const closeQuoteSchema = z
     installments: z.array(installmentSchema).min(1, "Informe como o cliente vai pagar.").max(60, "Use até 60 parcelas."),
   })
   .refine((value) => value.installments.reduce((sum, item) => sum + item.amount_cents, 0) === value.amountCents, {
-    message: "As parcelas precisam somar o valor fechado.",
+    message: "As parcelas precisam somar o valor faturado.",
     path: ["installments"],
   });
 
 export type CloseQuoteInput = z.output<typeof closeQuoteSchema>;
+
+/** Descrição da medição (ex.: "Etapa 1 – estrutura"). Vazio = sem descrição. */
+export const measurementNoteSchema = z
+  .string()
+  .trim()
+  .max(120, "Descrição da medição: use até 120 caracteres.")
+  .transform((value) => value || null);
+
+/** Aditivo: valor a mais combinado com o cliente depois da aprovação. */
+export const addendumSchema = z.object({
+  description: z.string().trim().min(1, "Descreva o aditivo.").max(200, "Descreva o aditivo em até 200 caracteres."),
+  amountCents: z.number({ error: "Informe o valor do aditivo." }).int().positive("Informe o valor do aditivo.").max(1_000_000_000, "Confira o valor do aditivo."),
+  plannedCostCents: z.number().int().min(0, "Confira o custo previsto.").max(1_000_000_000, "Confira o custo previsto.").nullable(),
+  approvedOn: z.iso.date({ error: "Informe a data da aprovação." }),
+  approvedBy: z
+    .string()
+    .trim()
+    .max(120, "Quem aprovou: use até 120 caracteres.")
+    .transform((value) => value || null),
+});
+
+export type AddendumInput = z.output<typeof addendumSchema>;
 
 export const publicResponseSchema = z
   .object({

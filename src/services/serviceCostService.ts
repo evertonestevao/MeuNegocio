@@ -45,6 +45,8 @@ export interface ServiceQuoteRow {
   title: string | null;
   client_name: string | null;
   total_cents: number;
+  /** Aditivos: o contratado é total_cents + addenda_cents. */
+  addenda_cents?: number;
   approved_at: string | null;
   closed_at: string | null;
   payment_plan?: QuotePaymentPlan | null;
@@ -74,6 +76,8 @@ export interface QuoteTaxRate {
 export interface ServiceCostRepository {
   listQuoteOptions(companyId: string): Promise<ServiceQuoteOption[]>;
   listServiceQuotes(companyId: string, stage: ServiceStage): Promise<ServiceQuoteRow[]>;
+  /** Faturamentos (medições) dos serviços. Só owner e admin leem. */
+  listBilled(companyId: string, quoteIds: string[]): Promise<{ quote_id: string; amount_cents: number }[]>;
   listServiceVisits(companyId: string, quoteIds: string[]): Promise<ServiceVisit[]>;
   listPlannedLines(companyId: string, quoteIds: string[]): Promise<PlannedLine[]>;
   listExpenses(companyId: string, quoteIds: string[]): Promise<Expense[]>;
@@ -228,6 +232,8 @@ export interface ServiceListItem {
   cost: ServiceCost | null;
   /** Em andamento e já fora do esperado: custo acima do previsto ou margem abaixo da meta. */
   alert: "over_budget" | "low_margin" | "loss" | null;
+  /** Contratado e faturado até aqui; só para quem vê o financeiro. */
+  billing: { contractedCents: number; billedCents: number } | null;
 }
 
 export function serviceAlert(cost: ServiceCost | null, stage: ServiceStage): ServiceListItem["alert"] {
@@ -301,18 +307,24 @@ export function createServiceCostService(repo: ServiceCostRepository) {
       const ids = quotes.map((quote) => quote.id);
       if (ids.length === 0) return [];
       const seesMoney = permissionService.canManageFinance(actor.role);
-      const [visits, planned] = await Promise.all([
+      const [visits, planned, billedRows] = await Promise.all([
         repo.listServiceVisits(actor.companyId, ids),
         seesMoney ? repo.listPlannedLines(actor.companyId, ids) : Promise.resolve([]),
+        seesMoney ? repo.listBilled(actor.companyId, ids) : Promise.resolve([]),
       ]);
+      const billed = new Map<string, number>();
+      for (const row of billedRows) billed.set(row.quote_id, (billed.get(row.quote_id) ?? 0) + row.amount_cents);
+      const contracted = (quote: ServiceQuoteRow) => quote.total_cents + (quote.addenda_cents ?? 0);
       const costs = seesMoney
         ? await load(
             actor.companyId,
             quotes.map((quote) => {
               const lines = planned.filter((line) => line.quote_id === quote.id);
+              const billedCents = billed.get(quote.id) ?? 0;
               return {
                 id: quote.id,
-                totalCents: quote.total_cents,
+                // Em andamento, o resultado é sobre o contratado; concluído, sobre o que foi faturado.
+                totalCents: stage === "done" && billedCents > 0 ? billedCents : contracted(quote),
                 plannedCostCents: lines.some((line) => line.costCents !== null) ? estimatedCostCents(lines) : null,
               };
             }),
@@ -326,8 +338,18 @@ export function createServiceCostService(repo: ServiceCostRepository) {
           ...summarizeVisits(visits.filter((visit) => visit.quote_id === quote.id), today),
           cost,
           alert: serviceAlert(cost, stage),
+          billing: seesMoney ? { contractedCents: contracted(quote), billedCents: billed.get(quote.id) ?? 0 } : null,
         };
       });
+    },
+
+    /** Quanto já foi faturado de cada serviço (somando as medições). Só owner e admin. */
+    async billedByQuote(actor: ActorContext, quoteIds: string[]): Promise<Map<string, number>> {
+      requireFinance(actor);
+      const billed = new Map<string, number>();
+      if (quoteIds.length === 0) return billed;
+      for (const row of await repo.listBilled(actor.companyId, quoteIds)) billed.set(row.quote_id, (billed.get(row.quote_id) ?? 0) + row.amount_cents);
+      return billed;
     },
 
     /** Orçamentos aprovados ou fechados, para ligar um gasto. */

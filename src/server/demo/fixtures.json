@@ -336,7 +336,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "manutencao das camaras frias",
-"area_id": "d0a1a000-0000-4000-8000-000000000002"
+"area_id": "d0a1a000-0000-4000-8000-000000000002",
+"addenda_cents": 0
 },
 {
 "id": "bb59cd92-e495-4507-9952-e5d23daa0262",
@@ -369,7 +370,8 @@
 "count": 1
 },
 "search_text": "instalacao de split nas salas",
-"area_id": "d0a1a000-0000-4000-8000-000000000001"
+"area_id": "d0a1a000-0000-4000-8000-000000000001",
+"addenda_cents": 18000
 },
 {
 "id": "852a9b43-de08-4f2d-9efc-e4739c411b7b",
@@ -402,7 +404,8 @@
 "count": 3
 },
 "search_text": "revisao do sistema de ar do salao",
-"area_id": "d0a1a000-0000-4000-8000-000000000002"
+"area_id": "d0a1a000-0000-4000-8000-000000000002",
+"addenda_cents": 0
 },
 {
 "id": "4b416710-538f-4e33-8b7f-883903d30776",
@@ -435,7 +438,8 @@
 "count": 2
 },
 "search_text": "troca do gas das ilhas de congelados",
-"area_id": "d0a1a000-0000-4000-8000-000000000002"
+"area_id": "d0a1a000-0000-4000-8000-000000000002",
+"addenda_cents": 0
 },
 {
 "id": "2da438f7-8154-44ad-ba13-658601e2167c",
@@ -468,7 +472,8 @@
 "count": 2
 },
 "search_text": "contrato anual de manutencao",
-"area_id": "d0a1a000-0000-4000-8000-000000000004"
+"area_id": "d0a1a000-0000-4000-8000-000000000004",
+"addenda_cents": 0
 },
 {
 "id": "e3ff69d8-c0c4-43e4-943b-d97935e9a1a5",
@@ -495,7 +500,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "instalacao de camara fria",
-"area_id": "d0a1a000-0000-4000-8000-000000000001"
+"area_id": "d0a1a000-0000-4000-8000-000000000001",
+"addenda_cents": 0
 },
 {
 "id": "e7655699-483e-47c5-a84a-8b39859aa4ed",
@@ -522,7 +528,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "manutencao mensal",
-"area_id": "d0a1a000-0000-4000-8000-000000000002"
+"area_id": "d0a1a000-0000-4000-8000-000000000002",
+"addenda_cents": 0
 },
 {
 "id": "d6ba4dd8-0bfb-4a63-aa8c-4da6118ca2ee",
@@ -549,7 +556,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "troca de compressor",
-"area_id": "d0a1a000-0000-4000-8000-000000000002"
+"area_id": "d0a1a000-0000-4000-8000-000000000002",
+"addenda_cents": 0
 },
 {
 "id": "fd0becdf-ac54-402c-9484-7c9445a8e52e",
@@ -576,7 +584,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "projeto de climatizacao",
-"area_id": "d0a1a000-0000-4000-8000-000000000003"
+"area_id": "d0a1a000-0000-4000-8000-000000000003",
+"addenda_cents": 0
 },
 {
 "id": "70bed888-cf03-431a-aebb-0a05cbe3dea7",
@@ -603,7 +612,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "instalacao de vrf",
-"area_id": "d0a1a000-0000-4000-8000-000000000001"
+"area_id": "d0a1a000-0000-4000-8000-000000000001",
+"addenda_cents": 0
 },
 {
 "id": "68bf0cc0-3cfb-42b8-8f09-a43b4f4a180f",
@@ -630,7 +640,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "contrato de manutencao",
-"area_id": "d0a1a000-0000-4000-8000-000000000004"
+"area_id": "d0a1a000-0000-4000-8000-000000000004",
+"addenda_cents": 0
 },
 {
 "id": "28b00cd5-1523-41ed-b9bb-2ced663330a9",
@@ -657,7 +668,8 @@
 "tax_rate_bps": 800,
 "payment_plan": null,
 "search_text": "revisao geral",
-"area_id": "d0a1a000-0000-4000-8000-000000000002"
+"area_id": "d0a1a000-0000-4000-8000-000000000002",
+"addenda_cents": 0
 }
 ],
 "quote_items": [
@@ -968,7 +980,10 @@
 "amount_cents": 116600,
 "competence_date": "2026-10-12",
 "deleted_at": null,
-"created_at": "2026-10-31T20:46:51.25499+00:00"
+"created_at": "2026-10-31T20:46:51.25499+00:00",
+"seq": 1,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "f5685027-2e42-4ce4-bdc4-0f11b5d81ef1",
@@ -977,7 +992,10 @@
 "amount_cents": 820000,
 "competence_date": "2026-05-14",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 2,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "88cdb4de-0eaf-439e-a0ff-8bb0878e829f",
@@ -986,7 +1004,10 @@
 "amount_cents": 960000,
 "competence_date": "2026-06-11",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 3,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "ed6ae00a-d9fa-47a6-888c-4250fec95781",
@@ -995,7 +1016,10 @@
 "amount_cents": 890000,
 "competence_date": "2026-07-16",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 4,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "43250845-3669-4a8d-b3d9-16a1345f7c67",
@@ -1004,7 +1028,10 @@
 "amount_cents": 1140000,
 "competence_date": "2026-08-13",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 5,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "f24b7f94-c5f6-4bd4-9696-d44af3a73a35",
@@ -1013,7 +1040,10 @@
 "amount_cents": 1210000,
 "competence_date": "2026-09-10",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 6,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "cc68a060-c0fb-4976-aa54-faca512a63ab",
@@ -1022,7 +1052,10 @@
 "amount_cents": 980000,
 "competence_date": "2026-10-08",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 7,
+"invoice_number": null,
+"note": null
 },
 {
 "id": "6721571f-2763-4ae0-bb06-f200fadba75a",
@@ -1031,7 +1064,22 @@
 "amount_cents": 520000,
 "competence_date": "2026-10-22",
 "deleted_at": null,
-"created_at": "2026-10-31T22:00:27.675988+00:00"
+"created_at": "2026-10-31T22:00:27.675988+00:00",
+"seq": 8,
+"invoice_number": null,
+"note": null
+},
+{
+"id": "5299a093-1be0-56f6-a87b-e00404c2afef",
+"company_id": "cb37c235-0282-49ad-89d8-200b02325dc0",
+"quote_id": "bb59cd92-e495-4507-9952-e5d23daa0262",
+"amount_cents": 81750,
+"competence_date": "2026-10-22",
+"deleted_at": null,
+"created_at": "2026-10-31T20:46:51.25499+00:00",
+"seq": 9,
+"invoice_number": "2041",
+"note": "Etapa 1 – salas do térreo"
 }
 ],
 "employees": [
@@ -2916,7 +2964,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "f5685027-2e42-4ce4-bdc4-0f11b5d81ef1"
 },
 {
 "id": "0c92fad4-f58e-53aa-86ba-550b64620089",
@@ -2930,7 +2979,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "88cdb4de-0eaf-439e-a0ff-8bb0878e829f"
 },
 {
 "id": "3b7c1518-1873-539e-9928-f6fcf495ca05",
@@ -2944,7 +2994,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "ed6ae00a-d9fa-47a6-888c-4250fec95781"
 },
 {
 "id": "cd449e1d-700d-52a5-82c7-a9c1688c117b",
@@ -2959,7 +3010,8 @@
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
 "fee_cents": 0,
-"anticipation_cents": 9000
+"anticipation_cents": 9000,
+"revenue_id": "ed6ae00a-d9fa-47a6-888c-4250fec95781"
 },
 {
 "id": "1dfb1e54-fc73-55df-863e-2d918613ea8f",
@@ -2973,7 +3025,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "ed6ae00a-d9fa-47a6-888c-4250fec95781"
 },
 {
 "id": "1bac0281-be90-5985-a083-c2b88450b907",
@@ -2987,7 +3040,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 13262
+"fee_cents": 13262,
+"revenue_id": "43250845-3669-4a8d-b3d9-16a1345f7c67"
 },
 {
 "id": "a05ac78a-30dc-55cc-bf53-22cb03b92785",
@@ -3001,7 +3055,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 13262
+"fee_cents": 13262,
+"revenue_id": "43250845-3669-4a8d-b3d9-16a1345f7c67"
 },
 {
 "id": "6862bf6f-c0a8-518d-892f-cc2ca413c321",
@@ -3015,7 +3070,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 13262
+"fee_cents": 13262,
+"revenue_id": "43250845-3669-4a8d-b3d9-16a1345f7c67"
 },
 {
 "id": "24415a1d-51dd-5230-999d-6250c9a5e5ea",
@@ -3029,7 +3085,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "f24b7f94-c5f6-4bd4-9696-d44af3a73a35"
 },
 {
 "id": "439980a9-4e70-5825-9dca-dc7c4c2ba22a",
@@ -3043,7 +3100,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "f24b7f94-c5f6-4bd4-9696-d44af3a73a35"
 },
 {
 "id": "4392734b-a2a2-5dac-843c-a6b65e0d8b3e",
@@ -3057,7 +3115,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "f24b7f94-c5f6-4bd4-9696-d44af3a73a35"
 },
 {
 "id": "a1d7b841-137d-50cc-a8b8-9c8182f79aaf",
@@ -3071,7 +3130,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 8550
+"fee_cents": 8550,
+"revenue_id": "cc68a060-c0fb-4976-aa54-faca512a63ab"
 },
 {
 "id": "4e8fe149-4477-56f5-aae2-7ba86172945c",
@@ -3085,7 +3145,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 8550
+"fee_cents": 8550,
+"revenue_id": "cc68a060-c0fb-4976-aa54-faca512a63ab"
 },
 {
 "id": "48ee1b5a-be1e-5901-a408-a63a0c9b8b5c",
@@ -3099,7 +3160,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 8550
+"fee_cents": 8550,
+"revenue_id": "cc68a060-c0fb-4976-aa54-faca512a63ab"
 },
 {
 "id": "e33f8aa3-f802-54e6-aa44-0b06792c2c4f",
@@ -3113,7 +3175,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 8550
+"fee_cents": 8550,
+"revenue_id": "cc68a060-c0fb-4976-aa54-faca512a63ab"
 },
 {
 "id": "bfd3d123-e1d7-584f-a0f1-6f52a068458b",
@@ -3127,7 +3190,8 @@
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
-"fee_cents": 0
+"fee_cents": 0,
+"revenue_id": "6721571f-2763-4ae0-bb06-f200fadba75a"
 },
 {
 "id": "68b594c2-f80b-5660-81f4-3e1d38fdf845",
@@ -3138,6 +3202,22 @@
 "method": "boleto",
 "received_on": null,
 "received_cents": null,
+"deleted_at": null,
+"created_at": "2026-10-31T20:46:51.25499+00:00",
+"updated_at": "2026-10-31T20:46:51.25499+00:00",
+"fee_cents": 0,
+"revenue_id": "bf976a02-fbb0-4179-b63f-c2fe5b5c6366"
+},
+{
+"id": "218e8a64-2b3d-5520-b939-97587a4ba952",
+"company_id": "cb37c235-0282-49ad-89d8-200b02325dc0",
+"quote_id": "bb59cd92-e495-4507-9952-e5d23daa0262",
+"revenue_id": "5299a093-1be0-56f6-a87b-e00404c2afef",
+"amount_cents": 81750,
+"due_date": "2026-10-22",
+"method": "pix",
+"received_on": "2026-10-22",
+"received_cents": 81750,
 "deleted_at": null,
 "created_at": "2026-10-31T20:46:51.25499+00:00",
 "updated_at": "2026-10-31T20:46:51.25499+00:00",
@@ -3260,6 +3340,21 @@
 "deleted_at": null,
 "created_at": "2026-10-01T12:00:00+00:00",
 "updated_at": "2026-10-01T12:00:00+00:00"
+}
+],
+"quote_addenda": [
+{
+"id": "47ac37ec-a851-5ae7-ba08-9e4388760b75",
+"company_id": "cb37c235-0282-49ad-89d8-200b02325dc0",
+"quote_id": "bb59cd92-e495-4507-9952-e5d23daa0262",
+"description": "Ponto elétrico extra para o split da recepção",
+"amount_cents": 18000,
+"planned_cost_cents": 7000,
+"approved_on": "2026-10-31",
+"approved_by": "Carla (gerente da loja)",
+"deleted_at": null,
+"created_at": "2026-10-31T20:46:51.25499+00:00",
+"updated_at": "2026-10-31T20:46:51.25499+00:00"
 }
 ]
 },

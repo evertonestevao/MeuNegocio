@@ -108,6 +108,15 @@ describe("financeiro", () => {
     expect(buildForecast([{ status: "closed", total_cents: 999 }]).possibleCents).toBe(0);
   });
 
+  it("previsão do aprovado por medição: contratado (com aditivo) menos o já faturado", () => {
+    const forecast = buildForecast([
+      { status: "approved", total_cents: 10_000, addenda_cents: 1_000, billed_cents: 4_000 },
+      { status: "approved", total_cents: 500 },
+      { status: "sent", total_cents: 300 },
+    ]);
+    expect(forecast).toEqual({ approvedCents: 7_500, sentCents: 300, possibleCents: 7_800 });
+  });
+
   it("member e técnico não recebem o financeiro", async () => {
     const readers = makeReaders();
     const service = createFinanceService(readers);

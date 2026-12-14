@@ -32,7 +32,11 @@ export interface JourneyInput {
   visits: VisitListItem[];
   /** Quem aprovou: o nome dado no link ou quem autorizou, registrado pelo escritório. */
   approvedBy: string | null;
-  revenue: { amount_cents: number; competence_date: string } | null;
+  /**
+   * O faturado até aqui (soma das medições) e a data do último; null sem faturamento ou para quem não
+   * vê o financeiro. Na medição, o contratado e quantas foram.
+   */
+  revenue: { amount_cents: number; competence_date: string; contracted_cents?: number; count?: number; invoice_numbers?: string | null } | null;
   /** Já recebido das parcelas; null para quem não vê o financeiro. */
   receivedCents: number | null;
   today: string;
@@ -125,13 +129,26 @@ export function buildServiceJourney(input: JourneyInput): JourneyStep[] {
     });
   }
 
-  // 5. Faturamento.
+  // 5. Faturamento: de uma vez ou por medição.
+  const invoices = input.revenue ? (input.revenue.invoice_numbers ?? quote.invoice_number ?? null) : null;
+  const nf = invoices ? ` · NF ${invoices}` : "";
+  const measurements = input.revenue?.count ?? 1;
   if (closed && input.revenue) {
     steps.push({
       key: "billing",
       title: "Faturamento",
       state: "done",
-      detail: `${formatCents(input.revenue.amount_cents)} em ${formatDate(input.revenue.competence_date)}${quote.invoice_number ? ` · NF ${quote.invoice_number}` : ""}`,
+      detail:
+        measurements > 1
+          ? `${formatCents(input.revenue.amount_cents)} em ${measurements} medições, a última em ${formatDate(input.revenue.competence_date)}${nf}`
+          : `${formatCents(input.revenue.amount_cents)} em ${formatDate(input.revenue.competence_date)}${nf}`,
+    });
+  } else if (approved && input.revenue) {
+    steps.push({
+      key: "billing",
+      title: "Faturamento",
+      state: "current",
+      detail: `${formatCents(input.revenue.amount_cents)} de ${formatCents(input.revenue.contracted_cents ?? quote.total_cents)} faturado${nf}`,
     });
   } else if (approved) {
     // Uma vez de cada: enquanto a execução corre, faturar vem depois.
@@ -144,7 +161,7 @@ export function buildServiceJourney(input: JourneyInput): JourneyStep[] {
   // 6. Recebimento: só para quem vê o financeiro.
   if (input.receivedCents !== null) {
     const total = input.revenue?.amount_cents ?? quote.total_cents;
-    if (!closed) {
+    if (!closed && !input.revenue) {
       steps.push({ key: "payment", title: "Recebimento", state: "pending", detail: "Depois de faturar" });
     } else if (input.receivedCents >= total) {
       steps.push({ key: "payment", title: "Recebimento", state: "done", detail: `${formatCents(total)} recebido` });

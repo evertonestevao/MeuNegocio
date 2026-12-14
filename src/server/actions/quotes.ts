@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { closeQuoteSchema, invoiceNumberSchema, publicResponseSchema, quoteSchema, quoteTransitionSchema } from "@/features/quotes/schemas";
+import { addendumSchema, closeQuoteSchema, invoiceNumberSchema, measurementNoteSchema, publicResponseSchema, quoteSchema, quoteTransitionSchema } from "@/features/quotes/schemas";
 import { clientIp } from "@/lib/clientIp";
 import { AppError } from "@/lib/errors";
 import { parseMoneyToCents } from "@/lib/money";
@@ -39,6 +39,19 @@ function refresh(quoteId?: string): void {
   revalidatePath("/dashboard/quotes");
   revalidatePath("/dashboard/services");
   if (quoteId) revalidatePath(`/dashboard/quotes/${quoteId}`);
+}
+
+/** Faturamento mexe no Financeiro, nas contas a receber e no Início. */
+function refreshFinance(quoteId: string): void {
+  refresh(quoteId);
+  revalidatePath("/dashboard/finance", "layout");
+  revalidatePath("/dashboard");
+}
+
+function uuidFrom(formData: FormData, field: string, message: string): string {
+  const parsed = z.uuid().safeParse(formData.get(field));
+  if (!parsed.success) throw new AppError("validation_error", message);
+  return parsed.data;
 }
 
 export async function saveQuoteAction(
@@ -122,25 +135,24 @@ export async function setWorkNumberAction(
   }
 }
 
-/** Informar ou corrigir a nota fiscal do orçamento aprovado ou fechado. Vazio tira. */
-export async function setInvoiceNumberAction(
+/** Informar, corrigir ou tirar (vazio) a nota fiscal de um faturamento. */
+export async function setRevenueInvoiceNumberAction(
   _prev: ActionState | undefined,
   formData: FormData,
 ): Promise<ActionState> {
   try {
     const actor = await getActor();
-    const quoteId = quoteIdFrom(formData);
+    const revenueId = uuidFrom(formData, "revenueId", "Faturamento inválido");
     const invoiceNumber = invoiceNumberSchema.parse(String(formData.get("invoiceNumber") ?? ""));
-    await (await getQuoteService()).setInvoiceNumber(actor, quoteId, invoiceNumber);
+    const quoteId = await (await getQuoteService()).setRevenueInvoiceNumber(actor, revenueId, invoiceNumber);
     await recordAudit({
       companyId: actor.companyId,
       action: "quote.invoice_number_changed",
       entityType: "quote",
       entityId: quoteId,
-      metadata: invoiceNumber ? { invoice_number: invoiceNumber } : {},
+      metadata: invoiceNumber ? { invoice_number: invoiceNumber, revenue_id: revenueId } : { revenue_id: revenueId },
     });
-    refresh(quoteId);
-    revalidatePath("/dashboard/finance", "layout");
+    refreshFinance(quoteId);
     return { success: invoiceNumber ? "Nota fiscal salva" : "Nota fiscal removida" };
   } catch (err) {
     return handleError(err);
@@ -189,6 +201,10 @@ export async function transitionQuoteAction(
   }
 }
 
+/**
+ * Faturar: uma parte do serviço (medição, mode=partial) ou o resto, concluindo (mode=finish). Uma
+ * medição que chega ao saldo também conclui.
+ */
 export async function closeQuoteAction(
   _prev: ActionState | undefined,
   formData: FormData,
@@ -201,37 +217,111 @@ export async function closeQuoteAction(
       competenceDate: formData.get("competenceDate"),
       installments: JSON.parse(String(formData.get("installments") ?? "[]")),
     });
-    const service = await getQuoteService();
     const invoiceNumber = invoiceNumberSchema.parse(String(formData.get("invoiceNumber") ?? ""));
-    await service.close(actor, quoteId, input);
-    // Nota fiscal informada no fechamento (opcional); fica no orçamento.
-    if (invoiceNumber) await service.setInvoiceNumber(actor, quoteId, invoiceNumber);
+    const note = measurementNoteSchema.parse(String(formData.get("note") ?? ""));
+    const finish = formData.get("mode") !== "partial";
+    const result = await (await getQuoteService()).bill(actor, quoteId, { ...input, invoiceNumber, note, finish });
     await recordAudit({
       companyId: actor.companyId,
-      action: "quote.closed",
+      action: result.closed ? "quote.closed" : "quote.billed",
       entityType: "quote",
       entityId: quoteId,
-      metadata: { amount_cents: input.amountCents, competence_date: input.competenceDate, installments: input.installments.length },
+      metadata: {
+        amount_cents: input.amountCents,
+        competence_date: input.competenceDate,
+        installments: input.installments.length,
+        ...(invoiceNumber ? { invoice_number: invoiceNumber } : {}),
+        ...(note ? { note } : {}),
+      },
     });
-    refresh(quoteId);
-    return { success: "Orçamento fechado e lançado no faturamento" };
+    refreshFinance(quoteId);
+    return { success: result.closed ? "Serviço concluído e faturado" : "Medição faturada" };
   } catch (err) {
     return handleError(err);
   }
 }
 
-export async function undoCloseQuoteAction(
+/** Concluir sem faturar o saldo: o cliente não vai pagar o resto. */
+export async function finishQuoteAction(
   _prev: ActionState | undefined,
   formData: FormData,
 ): Promise<ActionState> {
   try {
     const actor = await getActor();
     const quoteId = quoteIdFrom(formData);
-    const service = await getQuoteService();
-    await service.undoClose(actor, quoteId);
-    await recordAudit({ companyId: actor.companyId, action: "quote.close_undone", entityType: "quote", entityId: quoteId });
-    refresh(quoteId);
-    return { success: "Fechamento desfeito" };
+    await (await getQuoteService()).finish(actor, quoteId);
+    await recordAudit({ companyId: actor.companyId, action: "quote.finished", entityType: "quote", entityId: quoteId });
+    refreshFinance(quoteId);
+    return { success: "Serviço concluído" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+/** Desfaz o faturamento mais recente: ele e as parcelas dele saem, e o serviço volta a andamento. */
+export async function undoBillAction(
+  _prev: ActionState | undefined,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const revenueId = uuidFrom(formData, "revenueId", "Faturamento inválido");
+    const quoteId = await (await getQuoteService()).undoBill(actor, revenueId);
+    await recordAudit({ companyId: actor.companyId, action: "quote.close_undone", entityType: "quote", entityId: quoteId, metadata: { revenue_id: revenueId } });
+    refreshFinance(quoteId);
+    return { success: "Faturamento desfeito" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+export async function addAddendumAction(
+  _prev: ActionState | undefined,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const quoteId = quoteIdFrom(formData);
+    const plannedCost = String(formData.get("plannedCost") ?? "").trim();
+    const input = addendumSchema.parse({
+      description: formData.get("description") ?? "",
+      amountCents: parseMoneyToCents(String(formData.get("amount") ?? "")) ?? undefined,
+      plannedCostCents: plannedCost ? (parseMoneyToCents(plannedCost) ?? -1) : null,
+      approvedOn: formData.get("approvedOn"),
+      approvedBy: formData.get("approvedBy") ?? "",
+    });
+    const addendumId = await (await getQuoteService()).addAddendum(actor, quoteId, input);
+    await recordAudit({
+      companyId: actor.companyId,
+      action: "quote.addendum_added",
+      entityType: "quote",
+      entityId: quoteId,
+      metadata: {
+        addendum_id: addendumId,
+        description: input.description,
+        amount_cents: input.amountCents,
+        approved_on: input.approvedOn,
+        ...(input.approvedBy ? { requested_by: input.approvedBy } : {}),
+      },
+    });
+    refreshFinance(quoteId);
+    return { success: "Aditivo incluído" };
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+export async function deleteAddendumAction(
+  _prev: ActionState | undefined,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const actor = await getActor();
+    const addendumId = uuidFrom(formData, "addendumId", "Aditivo inválido");
+    const quoteId = await (await getQuoteService()).deleteAddendum(actor, addendumId);
+    await recordAudit({ companyId: actor.companyId, action: "quote.addendum_removed", entityType: "quote", entityId: quoteId, metadata: { addendum_id: addendumId } });
+    refreshFinance(quoteId);
+    return { success: "Aditivo removido" };
   } catch (err) {
     return handleError(err);
   }

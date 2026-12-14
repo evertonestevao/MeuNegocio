@@ -4,11 +4,13 @@ import type { ReceivableRepository } from "@/services/receivableService";
 import type { Receivable } from "@/types/finance";
 
 const COLUMNS =
-  "id, quote_id, amount_cents, fee_cents, anticipation_cents, due_date, method, received_on, received_cents, quote:quotes(number, work_number, invoice_number, title, client_id, client:clients(name, contacts:client_contacts(name, phone, is_primary, deleted_at)))";
+  "id, quote_id, amount_cents, fee_cents, anticipation_cents, due_date, method, received_on, received_cents, revenue:revenues(invoice_number), quote:quotes(number, work_number, invoice_number, title, client_id, client:clients(name, contacts:client_contacts(name, phone, is_primary, deleted_at)))";
 
 type Contact = { name: string; phone: string | null; is_primary: boolean; deleted_at: string | null };
 type Row = Omit<Receivable, "quote_number" | "quote_work_number" | "quote_title" | "client_name" | "client_id" | "contact_name" | "contact_phone"> & {
   quote: { number: number; work_number?: number | null; invoice_number?: string | null; title: string | null; client_id: string | null; client: { name: string; contacts: Contact[] | null } | null } | null;
+  /** Faturamento (medição) da parcela: a nota fica nele. */
+  revenue?: { invoice_number: string | null } | null;
 };
 
 function fail(error: { code?: string; message?: string } | null): never {
@@ -18,14 +20,15 @@ function fail(error: { code?: string; message?: string } | null): never {
   throw new AppError("internal_error", "Falha ao acessar os recebimentos", error);
 }
 
-function toReceivable({ quote, ...row }: Row): Receivable {
+function toReceivable({ quote, revenue, ...row }: Row): Receivable {
   // Contato principal, para o lembrete de cobrança; sem ele, o primeiro ativo.
   const contacts = (quote?.client?.contacts ?? []).filter((contact) => !contact.deleted_at);
   const contact = contacts.find((candidate) => candidate.is_primary) ?? contacts[0] ?? null;
   return {
     ...row,
     quote_number: quote?.number ?? 0,
-    quote_invoice_number: quote?.invoice_number ?? null,
+    // A nota é a do faturamento da parcela; parcela antiga, sem faturamento ligado, usa a do orçamento.
+    quote_invoice_number: revenue ? revenue.invoice_number : (quote?.invoice_number ?? null),
     quote_work_number: quote?.work_number ?? null,
     quote_title: quote?.title ?? null,
     client_name: quote?.client?.name ?? null,

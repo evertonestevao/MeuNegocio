@@ -58,16 +58,16 @@ describe("áreas do serviço", () => {
 
 describe("resultado por área", () => {
   const revenues = [
-    { quote_id: "q1", amount_cents: 100000, area_id: "e", area_name: "Elétrica" },
-    { quote_id: "q2", amount_cents: 50000, area_id: "e", area_name: "Elétrica" },
-    { quote_id: "q3", amount_cents: 80000, area_id: "c", area_name: "Civil" },
-    { quote_id: "q4", amount_cents: 20000, area_id: null, area_name: null },
+    { id: "r1", quote_id: "q1", amount_cents: 100000, area_id: "e", area_name: "Elétrica" },
+    { id: "r2", quote_id: "q2", amount_cents: 50000, area_id: "e", area_name: "Elétrica" },
+    { id: "r3", quote_id: "q3", amount_cents: 80000, area_id: "c", area_name: "Civil" },
+    { id: "r4", quote_id: "q4", amount_cents: 20000, area_id: null, area_name: null },
   ];
   const results = new Map([
-    ["q1", 40000],
-    ["q2", -10000],
-    ["q3", 60000],
-    ["q4", 5000],
+    ["r1", 40000],
+    ["r2", -10000],
+    ["r3", 60000],
+    ["r4", 5000],
   ]);
 
   it("soma faturado, custo e lucro pela área; margem = lucro ÷ faturado", () => {
@@ -75,6 +75,17 @@ describe("resultado por área", () => {
     const eletrica = rows.find((row) => row.areaId === "e")!;
     expect(eletrica).toMatchObject({ services: 2, revenueCents: 150000, resultCents: 30000, costCents: 120000, marginPercent: 20 });
     expect(rows.find((row) => row.areaId === "c")).toMatchObject({ revenueCents: 80000, resultCents: 60000, costCents: 20000, marginPercent: 75 });
+  });
+
+  it("duas medições do mesmo serviço no mês contam como um serviço, com o resultado de cada uma", () => {
+    const rows = groupResultsByArea(
+      [
+        { id: "m1", quote_id: "obra", amount_cents: 30000, area_id: "c", area_name: "Civil" },
+        { id: "m2", quote_id: "obra", amount_cents: 20000, area_id: "c", area_name: "Civil" },
+      ],
+      new Map([["m1", 6000], ["m2", 4000]]),
+    );
+    expect(rows[0]).toMatchObject({ services: 1, revenueCents: 50000, resultCents: 10000, marginPercent: 20 });
   });
 
   it("maior lucro primeiro e Sem área por último, para o total não sumir", () => {
@@ -85,7 +96,7 @@ describe("resultado por área", () => {
   });
 
   it("área excluída continua com o nome; sem resultado calculado, conta o faturado inteiro", () => {
-    const rows = groupResultsByArea([{ quote_id: "x", amount_cents: 1000, area_id: "gone", area_name: null }], new Map());
+    const rows = groupResultsByArea([{ id: "r", quote_id: "x", amount_cents: 1000, area_id: "gone", area_name: null }], new Map());
     expect(rows[0]).toMatchObject({ name: "Área excluída", resultCents: 1000, costCents: 0, marginPercent: 100 });
   });
 });

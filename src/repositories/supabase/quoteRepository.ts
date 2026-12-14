@@ -4,7 +4,7 @@ import { searchTerms } from "@/lib/search";
 import { paymentPlanText } from "@/lib/installments";
 import type { QuotePaymentPlan } from "@/types/finance";
 import type { PublicQuoteRepository, QuoteRepository } from "@/services/quoteService";
-import type { Quote, QuoteItem, QuoteListItem, QuoteResponse, QuoteHistoryEntry, QuoteStatus, QuoteView, Revenue } from "@/types/database";
+import type { Quote, QuoteItem, QuoteListItem, QuoteResponse, QuoteHistoryEntry, QuoteStatus, QuoteView, QuoteAddendum, Revenue } from "@/types/database";
 import type { PublicQuote } from "@/types/quotes";
 
 function fail(error: { code?: string; message?: string } | null): never {
@@ -43,9 +43,21 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
         const pattern = (value: string) => JSON.stringify(`%${value.replace(/[%_\\]/g, "\\$&")}%`);
         const { text } = searchTerms(search);
         const conditions = [`search_text.ilike.${pattern(text)}`];
-        // Nota fiscal, digitada como está ("1234" ou "NF 1234").
+        // Nota fiscal de qualquer faturamento, digitada como está ("1234" ou "NF 1234").
         const invoice = search.trim().replace(/^nf\s*/i, "");
-        if (invoice) conditions.push(`invoice_number.ilike.${pattern(invoice)}`);
+        if (invoice) {
+          const { data: billed, error: billedError } = await client
+            .from("revenues")
+            .select("quote_id")
+            .eq("company_id", companyId)
+            .is("deleted_at", null)
+            .not("quote_id", "is", null)
+            .ilike("invoice_number", `%${invoice.replace(/[%_\\]/g, "\\$&")}%`)
+            .limit(200);
+          if (billedError) fail(billedError);
+          const quoteIds = [...new Set((billed ?? []).map((row: { quote_id: string }) => row.quote_id))];
+          if (quoteIds.length > 0) conditions.push(`id.in.(${quoteIds.join(",")})`);
+        }
         // Número do orçamento ou da obra; com a palavra na frente ("obra 129"), só o da obra.
         const number = /^(obra|os|servi[cç]o|contrato)?\s*#?\s*0*(\d{1,9})$/i.exec(search.trim());
         if (number) {
@@ -78,7 +90,15 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
         .is("deleted_at", null)
         .order("number", { ascending: false });
       if (error) fail(error);
-      return ((data ?? []) as unknown as ListRow[]).map(toListItem);
+      const items = ((data ?? []) as unknown as ListRow[]).map(toListItem);
+      // Aprovados já faturados em parte (medição). A RLS só devolve para owner e admin.
+      const approvedIds = items.filter((item) => item.status === "approved").map((item) => item.id);
+      if (approvedIds.length === 0) return items;
+      const billed = await client.from("revenues").select("quote_id, amount_cents").eq("company_id", companyId).in("quote_id", approvedIds).is("deleted_at", null);
+      if (billed.error) fail(billed.error);
+      const byQuote = new Map<string, number>();
+      for (const row of (billed.data ?? []) as { quote_id: string; amount_cents: number }[]) byQuote.set(row.quote_id, (byQuote.get(row.quote_id) ?? 0) + row.amount_cents);
+      return items.map((item) => (byQuote.has(item.id) ? { ...item, billed_cents: byQuote.get(item.id) } : item));
     },
 
     async countByStatus(companyId) {
@@ -137,9 +157,10 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
       if (error) fail(error);
     },
 
-    async setInvoiceNumber(companyId, quoteId, invoiceNumber) {
-      const { error } = await client.rpc("set_quote_invoice_number", { p_company_id: companyId, p_quote_id: quoteId, p_invoice_number: invoiceNumber });
+    async setRevenueInvoiceNumber(companyId, revenueId, invoiceNumber) {
+      const { data, error } = await client.rpc("set_revenue_invoice_number", { p_company_id: companyId, p_revenue_id: revenueId, p_invoice_number: invoiceNumber });
       if (error) fail(error);
+      return data as string;
     },
 
     async countCreatedSince(companyId, sinceIso) {
@@ -217,16 +238,28 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
       return (data ?? []) as QuoteResponse[];
     },
 
-    async getRevenue(companyId, quoteId) {
+    async listRevenues(companyId, quoteId) {
       const { data, error } = await client
         .from("revenues")
-        .select("*")
+        .select("id, quote_id, amount_cents, competence_date, invoice_number, note, seq, created_at")
         .eq("company_id", companyId)
         .eq("quote_id", quoteId)
         .is("deleted_at", null)
-        .maybeSingle<Revenue>();
+        .order("seq", { ascending: true });
       if (error) fail(error);
-      return data;
+      return (data ?? []) as Revenue[];
+    },
+
+    async listAddenda(companyId, quoteId) {
+      const { data, error } = await client
+        .from("quote_addenda")
+        .select("id, quote_id, description, amount_cents, planned_cost_cents, approved_on, approved_by, created_at")
+        .eq("company_id", companyId)
+        .eq("quote_id", quoteId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: true });
+      if (error) fail(error);
+      return (data ?? []) as QuoteAddendum[];
     },
 
     async save(companyId, quoteId, input) {
@@ -267,20 +300,50 @@ export function createSupabaseQuoteRepository(client: SupabaseClient): QuoteRepo
       if (error) fail(error);
     },
 
-    async close(companyId, quoteId, { amountCents, competenceDate, installments }) {
-      const { error } = await client.rpc("close_quote", {
+    async bill(companyId, quoteId, { amountCents, competenceDate, installments, invoiceNumber, note, finish }) {
+      const { data, error } = await client.rpc("bill_quote", {
         p_company_id: companyId,
         p_quote_id: quoteId,
         p_amount_cents: amountCents,
         p_competence_date: competenceDate,
         p_installments: installments,
+        p_invoice_number: invoiceNumber,
+        p_note: note,
+        p_finish: finish,
       });
+      if (error) fail(error);
+      return data as string;
+    },
+
+    async undoBill(companyId, revenueId) {
+      const { data, error } = await client.rpc("undo_bill_quote", { p_company_id: companyId, p_revenue_id: revenueId });
+      if (error) fail(error);
+      return data as string;
+    },
+
+    async finish(companyId, quoteId) {
+      const { error } = await client.rpc("finish_quote", { p_company_id: companyId, p_quote_id: quoteId });
       if (error) fail(error);
     },
 
-    async undoClose(companyId, quoteId) {
-      const { error } = await client.rpc("undo_close_quote", { p_company_id: companyId, p_quote_id: quoteId });
+    async addAddendum(companyId, quoteId, input) {
+      const { data, error } = await client.rpc("add_quote_addendum", {
+        p_company_id: companyId,
+        p_quote_id: quoteId,
+        p_description: input.description,
+        p_amount_cents: input.amountCents,
+        p_planned_cost_cents: input.plannedCostCents,
+        p_approved_on: input.approvedOn,
+        p_approved_by: input.approvedBy,
+      });
       if (error) fail(error);
+      return data as string;
+    },
+
+    async deleteAddendum(companyId, addendumId) {
+      const { data, error } = await client.rpc("delete_quote_addendum", { p_company_id: companyId, p_addendum_id: addendumId });
+      if (error) fail(error);
+      return data as string;
     },
 
     async duplicate(companyId, quoteId) {

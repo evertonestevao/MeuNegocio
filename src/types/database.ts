@@ -255,8 +255,13 @@ export interface Quote {
   work_number?: number | null;
   /** Área do serviço (Civil, Elétrica...): classificação para o resultado por área. */
   area_id?: string | null;
-  /** Número da nota fiscal do serviço (aprovado ou fechado); fica mesmo se o fechamento for desfeito. */
+  /**
+   * Nota fiscal guardada no orçamento antes da medição. Hoje a nota fica em cada faturamento
+   * (Revenue.invoice_number); esta só sugere a nota do primeiro faturamento.
+   */
   invoice_number?: string | null;
+  /** Soma dos aditivos: o contratado é total_cents + addenda_cents. */
+  addenda_cents?: number;
   client_id: string | null;
   location_id: string | null;
   title: string | null;
@@ -299,6 +304,8 @@ export interface QuoteView {
 export interface QuoteListItem extends Quote {
   client_name: string | null;
   view: QuoteView | null;
+  /** Já faturado (medições) do aprovado; só para owner e admin, nas listas em aberto. */
+  billed_cents?: number;
 }
 
 export interface QuoteItem {
@@ -328,11 +335,30 @@ export interface QuoteResponse {
   created_at: string;
 }
 
+/** Um faturamento do serviço: o único, ou uma das medições. */
 export interface Revenue {
   id: string;
   quote_id: string;
   amount_cents: number;
   competence_date: string;
+  invoice_number?: string | null;
+  /** Descrição da medição (ex.: "Etapa 1"). */
+  note?: string | null;
+  /** Ordem dos faturamentos do orçamento. */
+  seq?: number;
+  created_at?: string;
+}
+
+/** Valor a mais combinado depois da aprovação; soma ao contratado. Só owner e admin leem. */
+export interface QuoteAddendum {
+  id: string;
+  quote_id: string;
+  description: string;
+  amount_cents: number;
+  planned_cost_cents: number | null;
+  approved_on: string;
+  approved_by: string | null;
+  created_at: string;
 }
 
 export type ContractType = "clt" | "pj" | "freelancer";

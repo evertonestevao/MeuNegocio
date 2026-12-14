@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { CalendarDays, Copy, Download, FileText, Hash, Link2, MessageCircle, Printer } from "lucide-react";
+import { CalendarDays, Copy, Download, Hash, Link2, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { DialogForm } from "@/components/dialog-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,13 +15,12 @@ import { formatCents } from "@/lib/money";
 import {
   deleteQuoteAction,
   duplicateQuoteAction,
-  setInvoiceNumberAction,
   setWorkNumberAction,
   transitionQuoteAction,
-  undoCloseQuoteAction,
 } from "@/server/actions/quotes";
 import type { ActionState } from "@/server/actions/action-state";
-import type { Quote, Revenue } from "@/types/database";
+import type { BillingSummary } from "@/lib/billing";
+import type { Quote } from "@/types/database";
 import type { CardFees } from "@/types/finance";
 import type { QuoteDocument } from "@/types/quotes";
 import { CloseQuoteButton } from "./close-quote-button";
@@ -199,7 +198,7 @@ export function QuoteActions({
   document,
   contact,
   publicUrl,
-  revenue,
+  billing,
   canClose,
   canDelete,
   today,
@@ -211,7 +210,8 @@ export function QuoteActions({
   contact: { name: string; phone: string | null } | null;
   /** Null quando o plano não libera o link de aprovação. */
   publicUrl: string | null;
-  revenue: Revenue | null;
+  /** Contratado, faturado e saldo; null para quem não vê o financeiro. */
+  billing: BillingSummary | null;
   canClose: boolean;
   canDelete: boolean;
   today: string;
@@ -288,24 +288,53 @@ export function QuoteActions({
           </Button>
         ) : null}
 
-        {quote.status === "approved" && canClose ? (
-          <CloseQuoteButton quoteId={quote.id} totalCents={quote.total_cents} today={today} paymentPlan={quote.payment_plan ?? null} cardFees={cardFees} />
+        {quote.status === "approved" && canClose && billing ? (
+          <>
+            {billing.partial ? (
+              <p className="text-sm text-muted-foreground">
+                Faturado {formatCents(billing.billedCents)} de {formatCents(billing.contractedCents)} · saldo {formatCents(billing.remainingCents)}
+              </p>
+            ) : null}
+            {billing.remainingCents > 0 ? (
+              <>
+                <CloseQuoteButton
+                  quoteId={quote.id}
+                  totalCents={billing.remainingCents}
+                  billedCents={billing.billedCents}
+                  today={today}
+                  paymentPlan={billing.billedCents > 0 ? null : (quote.payment_plan ?? null)}
+                  cardFees={cardFees}
+                  defaultInvoice={billing.billedCents > 0 ? null : (quote.invoice_number ?? null)}
+                />
+                <CloseQuoteButton
+                  quoteId={quote.id}
+                  mode="partial"
+                  variant="outline"
+                  totalCents={billing.remainingCents}
+                  contractedCents={billing.contractedCents}
+                  billedCents={billing.billedCents}
+                  today={today}
+                  cardFees={cardFees}
+                  defaultInvoice={billing.billedCents > 0 ? null : (quote.invoice_number ?? null)}
+                />
+              </>
+            ) : null}
+          </>
         ) : null}
         {quote.status === "approved" && !canClose ? (
-          <p className="text-sm text-muted-foreground">Aprovado. O fechamento é feito por owner ou admin.</p>
+          <p className="text-sm text-muted-foreground">Aprovado. O faturamento é feito por owner ou admin.</p>
         ) : null}
 
         {quote.status === "closed" ? (
           <>
-            <p className="text-sm font-medium">Faturado</p>
-            {revenue ? (
+            <p className="text-sm font-medium">Concluído</p>
+            {billing ? (
               <p className="text-sm text-muted-foreground">
-                {formatCents(revenue.amount_cents)} em {formatDate(revenue.competence_date)}
+                Faturado {formatCents(billing.billedCents)}
+                {quote.closed_at ? ` · concluído em ${formatDate(quote.closed_at.slice(0, 10))}` : ""}
               </p>
             ) : null}
-            {canClose ? (
-              <ConfirmButton quoteId={quote.id} action={undoCloseQuoteAction} title="Desfazer fechamento" description="Desfazer o fechamento? O valor sai do faturamento e o orçamento volta para Aprovado." label="Desfazer fechamento" />
-            ) : null}
+            {canClose ? <p className="text-xs text-muted-foreground">Para desfazer um faturamento ou incluir um aditivo, use o quadro Faturamento.</p> : null}
           </>
         ) : null}
 
@@ -326,7 +355,8 @@ export function QuoteActions({
           </DialogForm>
         ) : null}
 
-        {quote.status === "sent" || quote.status === "approved" || quote.status === "expired" ? (
+        {/* Com faturamento, não cancela: desfaz os faturamentos antes (o banco confere). */}
+        {quote.status === "sent" || (quote.status === "approved" && !(billing && billing.billedCents > 0)) || quote.status === "expired" ? (
           <DecisionButton quoteId={quote.id} decision="cancel" label="Cancelar orçamento" variant="destructive" />
         ) : null}
         {quote.status === "canceled" ? (
@@ -390,25 +420,3 @@ export function WorkNumberButton({ quoteId, word, current }: { quoteId: string; 
 }
 
 /** Nota fiscal do serviço (aprovado ou fechado): informar, corrigir ou tirar (vazio). */
-export function InvoiceNumberButton({ quoteId, current }: { quoteId: string; current: string | null }) {
-  return (
-    <DialogForm
-      title="Nota fiscal"
-      description="O número da nota fiscal deste serviço. Fica no orçamento, mesmo se o fechamento for desfeito."
-      action={setInvoiceNumberAction}
-      submitLabel="Salvar"
-      trigger={(open) => (
-        <Button variant="outline" size="sm" onClick={open}>
-          <FileText className="size-4" /> {current ? `NF ${current}` : "Informar nota fiscal"}
-        </Button>
-      )}
-    >
-      <input type="hidden" name="quoteId" value={quoteId} />
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="invoice-number">Nº da nota fiscal</Label>
-        <Input id="invoice-number" name="invoiceNumber" defaultValue={current ?? ""} maxLength={30} autoComplete="off" autoFocus className="max-w-60" />
-        <p className="text-xs text-muted-foreground">Deixe vazio para tirar.</p>
-      </div>
-    </DialogForm>
-  );
-}

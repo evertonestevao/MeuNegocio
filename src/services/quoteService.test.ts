@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { QuoteInput } from "@/features/quotes/schemas";
 import { closeQuoteSchema, invoiceNumberSchema, publicResponseSchema, quoteSchema } from "@/features/quotes/schemas";
 import type { ActorContext } from "@/server/actor";
-import type { QuoteItem } from "@/types/database";
+import type { Quote, QuoteItem, Revenue } from "@/types/database";
 import { createQuoteService, estimateQuoteProfit, type QuoteRepository } from "./quoteService";
 
 const OWNER: ActorContext = { companyId: "co-1", role: "owner" };
@@ -30,17 +30,21 @@ function makeRepo() {
     maxWorkNumber: vi.fn(async () => 0),
     workNumberInUse: vi.fn(async () => false),
     setWorkNumber: vi.fn(async () => undefined),
-    setInvoiceNumber: vi.fn(async () => undefined),
-    get: vi.fn(async () => null),
+    setRevenueInvoiceNumber: vi.fn(async () => "q1"),
+    get: vi.fn(async (): Promise<Quote | null> => null),
     listItems: vi.fn(async () => []),
     listResponses: vi.fn(async () => []),
-    getRevenue: vi.fn(async () => null),
+    listRevenues: vi.fn(async (): Promise<Revenue[]> => []),
+    listAddenda: vi.fn(async () => []),
     getView: vi.fn(async () => null),
     history: vi.fn(async () => []),
     save: vi.fn(async () => "q-1"),
     transition: vi.fn(async () => undefined),
-    close: vi.fn(async () => undefined),
-    undoClose: vi.fn(async () => undefined),
+    bill: vi.fn(async () => "r-1"),
+    undoBill: vi.fn(async () => "q"),
+    finish: vi.fn(async () => undefined),
+    addAddendum: vi.fn(async () => "a-1"),
+    deleteAddendum: vi.fn(async () => "q"),
     duplicate: vi.fn(async () => "q-2"),
     softDelete: vi.fn(async () => undefined),
   } satisfies QuoteRepository;
@@ -60,6 +64,15 @@ const CLOSE = {
   installments: [{ amount_cents: 100, due_date: "2026-10-01", method: "pix" as const, received: true }],
 };
 
+const BILL = { ...CLOSE, invoiceNumber: null, note: null, finish: false };
+
+/** Obra aprovada de R$ 1.000 com aditivo de R$ 200. */
+const APPROVED = { id: "q", status: "approved", total_cents: 100_000, addenda_cents: 20_000 } as Quote;
+
+function billInput(amountCents: number, finish = false) {
+  return { ...BILL, amountCents, finish, installments: [{ ...CLOSE.installments[0], amount_cents: amountCents }] };
+}
+
 describe("permissões de orçamento", () => {
   it("técnico não acessa nada", async () => {
     const service = makeService();
@@ -74,24 +87,71 @@ describe("permissões de orçamento", () => {
     const service = makeService(repo);
     await service.save(MEMBER, null, INPUT);
     await service.transition(MEMBER, "q", "send");
-    await expect(service.close(MEMBER, "q", CLOSE)).rejects.toMatchObject({ code: "forbidden" });
-    await expect(service.undoClose(MEMBER, "q")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(service.bill(MEMBER, "q", BILL)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(service.undoBill(MEMBER, "r")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(service.finish(MEMBER, "q")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(service.addAddendum(MEMBER, "q", { description: "x", amountCents: 1, plannedCostCents: null, approvedOn: "2026-12-01", approvedBy: null })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(service.deleteAddendum(MEMBER, "a")).rejects.toMatchObject({ code: "forbidden" });
     await expect(service.remove(MEMBER, "q")).rejects.toMatchObject({ code: "forbidden" });
-    expect(repo.close).not.toHaveBeenCalled();
+    expect(repo.bill).not.toHaveBeenCalled();
+    expect(repo.addAddendum).not.toHaveBeenCalled();
     expect(repo.softDelete).not.toHaveBeenCalled();
   });
 
-  it("member não recebe a receita do orçamento", async () => {
+  it("member não recebe o faturamento nem os aditivos", async () => {
     const repo = makeRepo();
-    repo.get.mockResolvedValue({ id: "q" } as never);
-    await makeService(repo).getDetail(MEMBER, "q");
-    expect(repo.getRevenue).not.toHaveBeenCalled();
+    repo.get.mockResolvedValue(APPROVED);
+    const detail = await makeService(repo).getDetail(MEMBER, "q");
+    expect(repo.listRevenues).not.toHaveBeenCalled();
+    expect(repo.listAddenda).not.toHaveBeenCalled();
+    expect(detail?.billing).toBeNull();
   });
 
-  it("owner fecha", async () => {
+  it("owner vê contratado, faturado e saldo", async () => {
     const repo = makeRepo();
-    await makeService(repo).close(OWNER, "q", CLOSE);
-    expect(repo.close).toHaveBeenCalledWith("co-1", "q", CLOSE);
+    repo.get.mockResolvedValue(APPROVED);
+    repo.listRevenues.mockResolvedValue([{ id: "r1", quote_id: "q", amount_cents: 30_000, competence_date: "2026-12-01" }]);
+    const detail = await makeService(repo).getDetail(OWNER, "q");
+    expect(detail?.billing).toMatchObject({ contractedCents: 120_000, billedCents: 30_000, remainingCents: 90_000, partial: true });
+  });
+});
+
+describe("faturamento por medição", () => {
+  it("fatura uma parte e continua em andamento", async () => {
+    const repo = makeRepo();
+    repo.get.mockResolvedValue(APPROVED);
+    const result = await makeService(repo).bill(OWNER, "q", billInput(30_000));
+    expect(repo.bill).toHaveBeenCalledWith("co-1", "q", billInput(30_000));
+    expect(result).toEqual({ closed: false, remainingCents: 90_000 });
+  });
+
+  it("faturar o saldo inteiro conclui", async () => {
+    const repo = makeRepo();
+    repo.get.mockResolvedValue(APPROVED);
+    repo.listRevenues.mockResolvedValue([{ id: "r1", quote_id: "q", amount_cents: 30_000, competence_date: "2026-12-01" }]);
+    expect(await makeService(repo).bill(OWNER, "q", billInput(90_000))).toEqual({ closed: true, remainingCents: 0 });
+  });
+
+  it("concluir com menos que o saldo também conclui", async () => {
+    const repo = makeRepo();
+    repo.get.mockResolvedValue(APPROVED);
+    expect(await makeService(repo).bill(OWNER, "q", billInput(50_000, true))).toEqual({ closed: true, remainingCents: 0 });
+  });
+
+  it("recusa passar do saldo, com o valor na mensagem", async () => {
+    const repo = makeRepo();
+    repo.get.mockResolvedValue(APPROVED);
+    repo.listRevenues.mockResolvedValue([{ id: "r1", quote_id: "q", amount_cents: 100_000, competence_date: "2026-12-01" }]);
+    await expect(makeService(repo).bill(OWNER, "q", billInput(20_001))).rejects.toMatchObject({ code: "conflict", message: expect.stringMatching(/R\$\s200,00/) });
+    expect(repo.bill).not.toHaveBeenCalled();
+  });
+
+  it("recusa faturar o que não está aprovado", async () => {
+    const repo = makeRepo();
+    repo.get.mockResolvedValue({ ...APPROVED, status: "closed" as const });
+    await expect(makeService(repo).bill(OWNER, "q", billInput(100))).rejects.toMatchObject({ code: "conflict" });
+    repo.get.mockResolvedValue(null);
+    await expect(makeService(repo).bill(OWNER, "q", billInput(100))).rejects.toMatchObject({ code: "not_found" });
   });
 });
 
@@ -201,9 +261,9 @@ describe("nota fiscal", () => {
   it("só quem fecha orçamento informa; o member não", async () => {
     const repo = makeRepo();
     const service = makeService(repo);
-    await expect(service.setInvoiceNumber(MEMBER, "q1", "1234")).rejects.toMatchObject({ code: "forbidden" });
-    await service.setInvoiceNumber(OWNER, "q1", "1234");
-    expect(repo.setInvoiceNumber).toHaveBeenCalledWith("co-1", "q1", "1234");
+    await expect(service.setRevenueInvoiceNumber(MEMBER, "r1", "1234")).rejects.toMatchObject({ code: "forbidden" });
+    expect(await service.setRevenueInvoiceNumber(OWNER, "r1", "1234")).toBe("q1");
+    expect(repo.setRevenueInvoiceNumber).toHaveBeenCalledWith("co-1", "r1", "1234");
   });
 
   it("valida o formato: letras, números, ponto, barra e traço; vazio tira", () => {

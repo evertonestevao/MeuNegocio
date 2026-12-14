@@ -88,7 +88,7 @@ test("orçamento vai do rascunho ao faturamento pelo link de aprovação", async
   await expect(closeDialog.getByLabel("Entrada (R$)")).toHaveValue("10,00");
   await expect(closeDialog.getByLabel("Restante em quantas vezes")).toHaveValue("2");
   await closeDialog.getByRole("button", { name: "Fechar e faturar" }).click();
-  await expect(page.getByText("Faturado")).toBeVisible();
+  await expect(page.getByText("Concluído", { exact: true })).toBeVisible();
 
   // O faturado entra inteiro; o dinheiro, parcela a parcela.
   const receipts = page.locator("[data-slot=card]").filter({ has: page.getByText("Recebimentos", { exact: true }) });
@@ -155,8 +155,8 @@ test("orçamento vai do rascunho ao faturamento pelo link de aprovação", async
 
   // Fechado sai do faturamento só por "desfazer".
   await page.getByRole("link", { name: /#0001/ }).click();
-  await page.getByRole("button", { name: "Desfazer fechamento" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Desfazer fechamento" }).click();
+  await page.getByRole("button", { name: "Desfazer faturamento" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Desfazer faturamento" }).click();
   await expect(page.getByRole("button", { name: "Fechar e faturar" })).toBeVisible();
   await page.goto("/dashboard/finance");
   await expect(page.getByText("Feche um orçamento aprovado para lançar o faturamento.")).toBeVisible();

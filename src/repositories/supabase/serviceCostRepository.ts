@@ -16,7 +16,7 @@ export function createSupabaseServiceCostRepository(client: SupabaseClient): Ser
     async listServiceQuotes(companyId, stage) {
       let query = client
         .from("quotes")
-        .select("id, number, work_number, title, total_cents, approved_at, closed_at, payment_plan, client:clients(name)")
+        .select("id, number, work_number, title, total_cents, addenda_cents, approved_at, closed_at, payment_plan, client:clients(name)")
         .eq("company_id", companyId)
         .eq("status", stage === "open" ? "approved" : "closed")
         .is("deleted_at", null);
@@ -25,6 +25,17 @@ export function createSupabaseServiceCostRepository(client: SupabaseClient): Ser
       if (error) fail(error);
       type Row = Omit<ServiceQuoteRow, "client_name"> & { client: { name: string } | null };
       return ((data ?? []) as unknown as Row[]).map(({ client: related, ...row }) => ({ ...row, client_name: related?.name ?? null }));
+    },
+
+    async listBilled(companyId, quoteIds) {
+      const { data, error } = await client
+        .from("revenues")
+        .select("quote_id, amount_cents")
+        .eq("company_id", companyId)
+        .in("quote_id", quoteIds)
+        .is("deleted_at", null);
+      if (error) fail(error);
+      return (data ?? []) as { quote_id: string; amount_cents: number }[];
     },
 
     async listServiceVisits(companyId, quoteIds) {

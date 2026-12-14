@@ -65,8 +65,13 @@ export interface RevenueListItem {
   /** Área do serviço (Civil, Elétrica...), para o resultado por área. */
   area_id?: string | null;
   area_name?: string | null;
-  /** Nota fiscal do serviço. */
+  /** Nota fiscal deste faturamento. */
   invoice_number?: string | null;
+  /** Descrição da medição (ex.: "Etapa 1"). */
+  note?: string | null;
+  /** Situação do orçamento e contratado (total + aditivos), para a parte do resultado de cada medição. */
+  quote_status?: string | null;
+  contracted_cents?: number | null;
 }
 
 export type ExpenseKind = "recurring" | "one_off" | "payroll" | "contractor";

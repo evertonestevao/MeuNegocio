@@ -16,6 +16,7 @@ import { ProjectionTable } from "@/features/finance/components/projection-table"
 import { CashFlowCard } from "@/features/finance/components/cash-flow-card";
 import { addMonths, formatMonth, isValidDate } from "@/lib/calendar";
 import { formatDate, todayInTimezone } from "@/lib/dates";
+import { revenueResults, serviceResultBases } from "@/lib/billing";
 import { formatCents } from "@/lib/money";
 import { getServiceAreaService } from "@/server/serviceAreas";
 import { groupResultsByArea } from "@/services/serviceAreaService";
@@ -83,19 +84,23 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const cards = await (await getExpenseService()).listCards({ companyId: active.id, role: active.role });
   const overview = await (await getFinanceService()).getOverview({ companyId: active.id, role: active.role }, month, today);
   const targetMarginPercent = profile.target_margin_percent ?? 20;
-  const results = await (await getServiceCostService()).getForQuotes(
-    { companyId: active.id, role: active.role },
-    overview.revenues.map((revenue) => ({ id: revenue.quote_id, totalCents: revenue.amount_cents, plannedCostCents: null })),
+  // Resultado de cada faturamento do mês: o resultado do serviço (a mesma conta de Serviços) e, na obra
+  // por medição, a parte de cada medição, proporcional ao valor dela.
+  const actor = { companyId: active.id, role: active.role };
+  const costService = await getServiceCostService();
+  const quoteIds = [...new Set(overview.revenues.map((revenue) => revenue.quote_id))];
+  const bases = serviceResultBases(overview.revenues, await costService.billedByQuote(actor, quoteIds));
+  const results = await costService.getForQuotes(
+    actor,
+    quoteIds.map((quoteId) => ({ id: quoteId, totalCents: bases.get(quoteId) ?? 0, plannedCostCents: null })),
     targetMarginPercent,
   );
+  const revenueResult = revenueResults(overview.revenues, new Map([...results].map(([quoteId, result]) => [quoteId, result.resultCents])), bases);
   // Do maior resultado para o prejuízo: é onde o dono percebe o que vale a pena.
-  const ranked = overview.revenues.toSorted((a, b) => (results.get(b.quote_id)?.resultCents ?? 0) - (results.get(a.quote_id)?.resultCents ?? 0));
-  // Resultado por área: a soma do resultado de cada serviço (a mesma conta de cima). Só para quem usa áreas.
-  const hasAreas = (await (await getServiceAreaService()).list({ companyId: active.id, role: active.role })).length > 0;
-  const areaResults =
-    hasAreas || overview.revenues.some((revenue) => revenue.area_id)
-      ? groupResultsByArea(overview.revenues, new Map([...results].map(([quoteId, result]) => [quoteId, result.resultCents])))
-      : null;
+  const ranked = overview.revenues.toSorted((a, b) => (revenueResult.get(b.id) ?? 0) - (revenueResult.get(a.id) ?? 0));
+  // Resultado por área: a soma do resultado de cada faturamento (a mesma conta de cima). Só para quem usa áreas.
+  const hasAreas = (await (await getServiceAreaService()).list(actor)).length > 0;
+  const areaResults = hasAreas || overview.revenues.some((revenue) => revenue.area_id) ? groupResultsByArea(overview.revenues, revenueResult) : null;
 
   const monthHref = (target: string) => `/dashboard/finance?m=${target.slice(0, 7)}`;
   const chartData = overview.series.map((item) => ({
@@ -112,7 +117,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <div className="flex items-center justify-between gap-3 sm:items-start">
         <div>
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Financeiro</h1>
-          <p className="hidden text-sm text-muted-foreground sm:block">Faturado é o que foi vendido (serviços fechados); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
+          <p className="hidden text-sm text-muted-foreground sm:block">Faturado é o que foi vendido (serviços faturados, inteiros ou por medição); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
         </div>
         <ReportButton companyName={active.name} cards={cards} today={today} compact />
       </div>
@@ -334,7 +339,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <Card>
                 <CardHeader>
                   <CardTitle>Resultado por área</CardTitle>
-                  <CardDescription>Serviços fechados no mês, somados pela área. Os custos são os mesmos do resultado por serviço.</CardDescription>
+                  <CardDescription>Faturamentos do mês (inteiros ou por medição), somados pela área. Os custos são os mesmos do resultado por serviço.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {areaResults.length === 0 ? (
@@ -366,7 +371,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <Card className="lg:flex-1">
               <CardHeader>
                 <CardTitle>Resultado por serviço</CardTitle>
-                <CardDescription>Serviços fechados no mês, descontados os gastos ligados, as horas da equipe{TAX_UI_ENABLED ? " e o imposto estimado" : ""}. Meta de margem: {targetMarginPercent}%.</CardDescription>
+                <CardDescription>Faturamentos do mês (inteiros ou por medição), descontados os gastos ligados, as horas da equipe{TAX_UI_ENABLED ? " e o imposto estimado" : ""}. Meta de margem: {targetMarginPercent}%.</CardDescription>
               </CardHeader>
               <CardContent>
                 {overview.revenues.length === 0 ? (
@@ -375,6 +380,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                   <ul className="flex flex-col divide-y text-sm">
                     {ranked.map((revenue) => {
                       const result = results.get(revenue.quote_id);
+                      const share = revenueResult.get(revenue.id) ?? revenue.amount_cents;
                       const tone = result?.status === "loss" ? "text-destructive" : result?.status === "low" ? "text-warning" : "text-success";
                       return (
                       <li key={revenue.id}>
@@ -386,11 +392,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                             <span className="text-xs text-muted-foreground">
                               {formatDate(revenue.competence_date)} · {revenue.client_name}
                               {revenue.area_name ? ` · ${revenue.area_name}` : ""}
-                              {revenue.invoice_number ? ` · NF ${revenue.invoice_number}` : ""} · cobrado {formatCents(revenue.amount_cents)}
+                              {revenue.note ? ` · ${revenue.note}` : ""}
+                              {revenue.invoice_number ? ` · NF ${revenue.invoice_number}` : ""} · {revenue.quote_status === "approved" ? "medição" : "cobrado"} {formatCents(revenue.amount_cents)}
                             </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end">
-                            <span className={`font-semibold tabular-nums ${tone}`}>{formatCents(result?.resultCents ?? revenue.amount_cents)}</span>
+                            <span className={`font-semibold tabular-nums ${tone}`}>{formatCents(share)}</span>
                             <span className="text-xs text-muted-foreground">{result?.marginPercent === null || result === undefined ? "" : `margem ${result.marginPercent}%`}</span>
                           </span>
                         </Link>

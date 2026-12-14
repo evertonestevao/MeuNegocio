@@ -31,6 +31,8 @@ interface InRow {
   received_cents: number;
   method: PaymentMethod | null;
   quote: { number: number; title: string | null; invoice_number?: string | null; client: Named } | null;
+  /** Faturamento (medição) da parcela: a nota fica nele. */
+  revenue?: { invoice_number: string | null } | null;
 }
 type PageResult = PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
 
@@ -75,7 +77,7 @@ export function createSupabaseReportRepository(client: SupabaseClient): ReportRe
       const rows = await readAll<InRow>((start, end) =>
         client
           .from("receivables")
-          .select("id, received_on, received_cents, method, quote:quotes(number, title, invoice_number, client:clients(name))")
+          .select("id, received_on, received_cents, method, revenue:revenues(invoice_number), quote:quotes(number, title, invoice_number, client:clients(name))")
           .eq("company_id", companyId)
           .is("deleted_at", null)
           .gte("received_on", from)
@@ -84,12 +86,15 @@ export function createSupabaseReportRepository(client: SupabaseClient): ReportRe
           .order("id")
           .range(start, end),
       );
-      return rows.map((row) => ({
+      return rows.map((row) => {
+        // Nota do faturamento da parcela; parcela antiga, sem faturamento ligado, usa a do orçamento.
+        const invoice = row.revenue ? row.revenue.invoice_number : (row.quote?.invoice_number ?? null);
+        return {
         id: row.id,
         date: row.received_on,
         direction: "in" as const,
         description: row.quote
-          ? `Orçamento #${String(row.quote.number).padStart(4, "0")}${row.quote.title ? ` · ${row.quote.title}` : ""}${row.quote.invoice_number ? ` · NF ${row.quote.invoice_number}` : ""}`
+          ? `Orçamento #${String(row.quote.number).padStart(4, "0")}${row.quote.title ? ` · ${row.quote.title}` : ""}${invoice ? ` · NF ${invoice}` : ""}`
           : "Recebimento",
         party: row.quote?.client?.name ?? null,
         category: null,
@@ -100,7 +105,8 @@ export function createSupabaseReportRepository(client: SupabaseClient): ReportRe
         purchaseDate: null,
         paidOn: row.received_on,
         amountCents: row.received_cents,
-      }));
+        };
+      });
     },
 
     async listPaid(companyId, from, to) {

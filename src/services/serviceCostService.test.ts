@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TAX_UI_ENABLED } from "@/config/features";
 import type { ActorContext } from "@/server/actor";
 import type { Expense } from "@/types/finance";
-import { buildServiceCost, createServiceCostService, laborRateCents, marginStatus, serviceAlert, type LaborEntry, type ServiceCost, type ServiceVisit } from "./serviceCostService";
+import { buildServiceCost, createServiceCostService, laborRateCents, marginStatus, serviceAlert, type LaborEntry, type ServiceCost, type ServiceQuoteRow, type ServiceVisit } from "./serviceCostService";
 
 const OWNER: ActorContext = { companyId: "co", role: "owner" };
 const expense = (amount_cents: number, category = "mat", quote_id = "q1") =>
@@ -90,6 +90,7 @@ describe("serviço de custos", () => {
       listServiceQuotes: vi.fn(async () => [
         { id: "q1", number: 1, title: "A", client_name: "C", total_cents: 1_000, approved_at: null, closed_at: null },
       ]),
+      listBilled: vi.fn(async () => []),
       listServiceVisits: vi.fn(async (): Promise<ServiceVisit[]> => [
         { quote_id: "q1", visit_date: "2026-11-01", starts_at: "08:00", status: "completed" },
         { quote_id: "q1", visit_date: "2026-11-05", starts_at: "13:00", status: "scheduled" },
@@ -168,7 +169,8 @@ describe("lista de serviços", () => {
   function setup() {
     const repo = {
       listQuoteOptions: vi.fn(async () => []),
-      listServiceQuotes: vi.fn(async () => [{ id: "q1", number: 1, title: "A", client_name: "C", total_cents: 1_000, approved_at: null, closed_at: null }]),
+      listServiceQuotes: vi.fn(async (): Promise<ServiceQuoteRow[]> => [{ id: "q1", number: 1, title: "A", client_name: "C", total_cents: 1_000, approved_at: null, closed_at: null }]),
+      listBilled: vi.fn(async (): Promise<{ quote_id: string; amount_cents: number }[]> => []),
       listServiceVisits: vi.fn(async (): Promise<ServiceVisit[]> => [
         { quote_id: "q1", visit_date: "2026-11-01", starts_at: "08:00", status: "completed" },
         { quote_id: "q1", visit_date: "2026-11-05", starts_at: "13:00", status: "scheduled" },
@@ -187,6 +189,22 @@ describe("lista de serviços", () => {
     return { repo, service: createServiceCostService(repo) };
   }
 
+  it("obra por medição: resultado sobre o contratado (com aditivo) e o faturado até aqui", async () => {
+    const { service, repo } = setup();
+    repo.listServiceQuotes.mockResolvedValue([{ id: "q1", number: 1, title: "A", client_name: "C", total_cents: 1_000, addenda_cents: 500, approved_at: null, closed_at: null }]);
+    repo.listBilled.mockResolvedValue([{ quote_id: "q1", amount_cents: 300 }, { quote_id: "q1", amount_cents: 200 }]);
+    const [item] = await service.listServices(OWNER, "open", "2026-11-03", 20);
+    expect(item.billing).toEqual({ contractedCents: 1_500, billedCents: 500 });
+    expect(item.cost?.revenueCents).toBe(1_500);
+  });
+
+  it("concluído com menos: resultado sobre o faturado", async () => {
+    const { service, repo } = setup();
+    repo.listBilled.mockResolvedValue([{ quote_id: "q1", amount_cents: 900 }]);
+    const [item] = await service.listServices(OWNER, "done", "2026-11-03", 20);
+    expect(item.cost?.revenueCents).toBe(900);
+  });
+
   it("resume as visitas e avisa quando o custo passa do previsto", async () => {
     const { service } = setup();
     const [item] = await service.listServices(OWNER, "open", "2026-11-03", 20);
@@ -203,6 +221,7 @@ describe("lista de serviços", () => {
     expect(item.alert).toBeNull();
     expect(repo.listExpenses).not.toHaveBeenCalled();
     expect(repo.listPlannedLines).not.toHaveBeenCalled();
+    expect(repo.listBilled).not.toHaveBeenCalled();
     await expect(service.listServices({ companyId: "co", role: "technician" }, "open", "2026-11-03", 20)).rejects.toMatchObject({ code: "forbidden" });
   });
 

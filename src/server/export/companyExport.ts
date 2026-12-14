@@ -23,6 +23,7 @@ export const EXPORT_TABLES: ExportTable[] = [
   { table: "client_locations", file: "locais-dos-clientes.csv" },
   { table: "quotes", file: "orcamentos.csv", omit: ["public_token"] },
   { table: "quote_items", file: "itens-dos-orcamentos.csv" },
+  { table: "quote_addenda", file: "aditivos-dos-orcamentos.csv" },
   { table: "receivables", file: "contas-a-receber.csv" },
   { table: "revenues", file: "receitas.csv" },
   { table: "expenses", file: "gastos.csv" },

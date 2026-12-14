@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { z } from "zod";
 import { Plus, Trash2 } from "lucide-react";
 import { DialogForm } from "@/components/dialog-form";
 import { MaskedInput } from "@/components/masked-input";
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { PAYMENT_METHOD_LABEL } from "@/features/expenses/schemas";
 import { formatDate } from "@/lib/dates";
 import { buildInstallments, cardFeeCents, defaultPaymentPlan, MAX_INSTALLMENTS, type PaymentPlan, type PaymentPlanKind } from "@/lib/installments";
+import { percentOfContract } from "@/lib/billing";
 import { centsToMoneyInput, formatCents, parseMoneyToCents } from "@/lib/money";
 import { closeQuoteAction } from "@/server/actions/quotes";
 import type { CardFees, InstallmentInput, PaymentMethod, QuotePaymentPlan } from "@/types/finance";
@@ -50,15 +52,22 @@ interface CustomRow {
 
 let nextKey = 0;
 
-/** Como o cliente vai pagar: o faturamento entra inteiro no fechamento; o caixa, parcela a parcela. */
-function PaymentPlanFields({ quoteId, totalCents, today, agreed, cardFees }: {
+/**
+ * Valor, nota e como o cliente vai pagar. O faturamento entra inteiro na data de competência; o caixa,
+ * parcela a parcela. Na medição, o valor pode vir em % do contratado.
+ */
+function PaymentPlanFields({ quoteId, totalCents, today, agreed, cardFees, measurement, defaultInvoice }: {
   quoteId: string;
   totalCents: number;
   today: string;
   agreed: QuotePaymentPlan | null;
   cardFees: CardFees;
+  /** Medição: o contratado, para calcular o valor pela %. */
+  measurement?: { contractedCents: number } | null;
+  defaultInvoice?: string | null;
 }) {
-  const [amount, setAmount] = useState(centsToMoneyInput(totalCents));
+  const [amount, setAmount] = useState(measurement ? "" : centsToMoneyInput(totalCents));
+  const [percent, setPercent] = useState("");
   // O combinado no orçamento já vem escolhido; a pessoa só confere.
   const [plan, setPlan] = useState<PaymentPlan>(() => defaultPaymentPlan(today, agreed));
   const [entry, setEntry] = useState(agreed?.kind === "entry" && agreed.entry_cents > 0 ? centsToMoneyInput(agreed.entry_cents) : "");
@@ -84,12 +93,48 @@ function PaymentPlanFields({ quoteId, totalCents, today, agreed, cardFees }: {
 
   const setRow = (key: number, changes: Partial<CustomRow>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)));
 
+  function choosePercent(value: string) {
+    setPercent(value);
+    if (!measurement) return;
+    const cents = percentOfContract(measurement.contractedCents, Number(value.replace(",", ".")));
+    setAmount(cents > 0 ? centsToMoneyInput(cents) : "");
+  }
+
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
+        {measurement ? (
+          <>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor={`close-note-${quoteId}`}>Descrição da medição (opcional)</Label>
+              <Input id={`close-note-${quoteId}`} name="note" maxLength={120} autoComplete="off" placeholder="Ex.: Etapa 1 – estrutura" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`close-percent-${quoteId}`}>% do contratado</Label>
+              <Input
+                id={`close-percent-${quoteId}`}
+                inputMode="decimal"
+                value={percent}
+                onChange={(event) => choosePercent(event.target.value.replace(/[^\d,.]/g, ""))}
+                placeholder="Ex.: 30"
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">Calcula o valor. Ou digite o valor direto.</p>
+            </div>
+          </>
+        ) : null}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`close-amount-${quoteId}`}>Valor (R$)</Label>
-          <MaskedInput mask="money" id={`close-amount-${quoteId}`} name="amount" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <MaskedInput
+            mask="money"
+            id={`close-amount-${quoteId}`}
+            name="amount"
+            value={amount}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              setPercent("");
+            }}
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`close-date-${quoteId}`}>Data de competência</Label>
@@ -98,8 +143,8 @@ function PaymentPlanFields({ quoteId, totalCents, today, agreed, cardFees }: {
         </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor={`close-invoice-${quoteId}`}>Nº da nota fiscal (opcional)</Label>
-          <Input id={`close-invoice-${quoteId}`} name="invoiceNumber" maxLength={30} autoComplete="off" className="sm:max-w-60" placeholder="Ex.: 1234" />
-          <p className="text-xs text-muted-foreground">Dá para informar ou corrigir depois, no orçamento.</p>
+          <Input id={`close-invoice-${quoteId}`} name="invoiceNumber" maxLength={30} autoComplete="off" className="sm:max-w-60" placeholder="Ex.: 1234" defaultValue={defaultInvoice ?? ""} />
+          <p className="text-xs text-muted-foreground">Dá para informar ou corrigir depois, no quadro Faturamento do orçamento.</p>
         </div>
       </div>
 
@@ -231,46 +276,82 @@ function PaymentPlanFields({ quoteId, totalCents, today, agreed, cardFees }: {
   );
 }
 
-/** Fecha o orçamento aprovado: o serviço termina, o valor entra no faturamento e as parcelas, em contas a receber. */
+/**
+ * Faturar o serviço aprovado.
+ * - "finish" (Concluir e faturar): fatura o saldo e conclui. Valor menor que o saldo conclui com desconto.
+ * - "partial" (Faturar parte): uma medição; o serviço segue em andamento até o saldo zerar.
+ */
 export function CloseQuoteButton({
   quoteId,
   totalCents,
   today,
-  label = "Fechar e faturar",
+  label,
   className,
+  variant,
   paymentPlan = null,
   cardFees = { creditBps: 0, debitBps: 0 },
+  mode = "finish",
+  contractedCents,
+  billedCents = 0,
+  defaultInvoice = null,
 }: {
   quoteId: string;
+  /** O saldo a faturar (no orçamento sem medição, o total). */
   totalCents: number;
   today: string;
   label?: string;
   className?: string;
+  variant?: "default" | "outline";
   /** Combinado no orçamento: preenche o plano. */
   paymentPlan?: QuotePaymentPlan | null;
   cardFees?: CardFees;
+  mode?: "finish" | "partial";
+  /** Contratado (total + aditivos), para a % da medição. Sem ele, vale o saldo. */
+  contractedCents?: number;
+  billedCents?: number;
+  defaultInvoice?: string | null;
 }) {
+  const partial = mode === "partial";
+  const title = label ?? (partial ? "Faturar parte" : billedCents > 0 ? "Concluir e faturar o saldo" : "Fechar e faturar");
+  const description = partial
+    ? `Fature a etapa entregue. Saldo a faturar: ${formatCents(totalCents)}. O serviço continua em andamento até faturar tudo.`
+    : billedCents > 0
+      ? `Já faturado: ${formatCents(billedCents)}. Fature o saldo de ${formatCents(totalCents)} para concluir. Se o cliente vai pagar menos, informe o valor menor: o resto não será faturado.`
+      : "O valor entra no faturamento na data de competência e o serviço é concluído. O que ainda não foi pago fica em contas a receber.";
   return (
     <DialogForm
-      title={label}
-      description="O valor entra no faturamento na data de competência. O que ainda não foi pago fica em contas a receber."
+      title={title}
+      description={description}
       action={closeQuoteAction}
-      validate={(data) =>
-        closeQuoteSchema.parse({
+      validate={(data) => {
+        const parsed = closeQuoteSchema.parse({
           amountCents: parseMoneyToCents(String(data.get("amount") ?? "")) ?? undefined,
           competenceDate: data.get("competenceDate"),
           installments: JSON.parse(String(data.get("installments") ?? "[]")),
-        })
-      }
-      submitLabel={label}
+        });
+        if (parsed.amountCents > totalCents) {
+          throw new z.ZodError([{ code: "custom", path: ["amount"], message: `O valor passa do saldo a faturar (${formatCents(totalCents)}). Para faturar mais, adicione um aditivo.` }]);
+        }
+        return parsed;
+      }}
+      submitLabel={partial ? "Faturar medição" : title}
       trigger={(open) => (
-        <Button onClick={open} className={className}>
-          {label}
+        <Button onClick={open} className={className} variant={variant}>
+          {title}
         </Button>
       )}
     >
       <input type="hidden" name="quoteId" value={quoteId} />
-      <PaymentPlanFields quoteId={quoteId} totalCents={totalCents} today={today} agreed={paymentPlan} cardFees={cardFees} />
+      <input type="hidden" name="mode" value={mode} />
+      <PaymentPlanFields
+        quoteId={quoteId}
+        totalCents={totalCents}
+        today={today}
+        agreed={paymentPlan}
+        cardFees={cardFees}
+        measurement={partial ? { contractedCents: contractedCents ?? totalCents } : null}
+        defaultInvoice={defaultInvoice}
+      />
     </DialogForm>
   );
 }

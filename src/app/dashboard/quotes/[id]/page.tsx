@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { brand } from "@/config/brand";
 import { getDemoProfile } from "@/server/demo/mode";
-import { InvoiceNumberButton, QuoteActions, WorkNumberButton } from "@/features/quotes/components/quote-actions";
+import { QuoteActions, WorkNumberButton } from "@/features/quotes/components/quote-actions";
+import { BillingSection } from "@/features/quotes/components/billing-section";
+import { invoiceNumbersText } from "@/lib/billing";
 import { formatWorkNumber, workWord } from "@/lib/workNumber";
 import { QuoteEditor } from "@/features/quotes/components/quote-editor";
 import { QUOTE_STATUS_VARIANT, QUOTE_STATUS_LABEL, formatQuoteNumber, quoteViewText } from "@/features/quotes/status";
@@ -47,7 +49,8 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   const service = await getQuoteService();
   const detail = await service.getDetail(actor, id);
   if (!detail) notFound();
-  const { quote, items, responses, revenue, view, history } = detail;
+  const { quote, items, responses, revenues, addenda, billing, view, history } = detail;
+  const invoices = invoiceNumbersText(revenues);
 
   const [visits, areas] = await Promise.all([
     (await getVisitService()).list(actor, { quoteId: quote.id }),
@@ -77,15 +80,27 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   const today = todayInTimezone(profile.timezone);
   const showCosts = (quote.status === "approved" || quote.status === "closed") && permissionService.canManageFinance(active.role);
   const targetMarginPercent = profile.target_margin_percent ?? 20;
-  // Parcelas do serviço fechado: o que já entrou e o que falta receber.
+  // Parcelas do que já foi faturado (de uma vez ou por medição): o que já entrou e o que falta receber.
   const receivables =
-    quote.status === "closed" && permissionService.canManageFinance(active.role) ? await (await getReceivableService()).listByQuote(actor, quote.id) : null;
+    billing && billing.billedCents > 0 && permissionService.canManageFinance(active.role) ? await (await getReceivableService()).listByQuote(actor, quote.id) : null;
+  // Custo previsto: o dos itens do orçamento mais o dos aditivos que informaram custo.
+  const itemsPlannedCost = plannedCostCents(items, catalog);
+  const addendaPlannedCost = addenda.reduce((sum, addendum) => sum + (addendum.planned_cost_cents ?? 0), 0);
   const costs = showCosts
     ? await (async () => {
         const costService = await getServiceCostService();
         const expenseService = await getExpenseService();
         const [cost, categories, employees, quoteOptions, suppliers, cards] = await Promise.all([
-          costService.getForQuote(actor, { id: quote.id, totalCents: quote.total_cents, plannedCostCents: plannedCostCents(items, catalog) }, targetMarginPercent),
+          costService.getForQuote(
+            actor,
+            {
+              id: quote.id,
+              // Concluído com menos: o resultado é sobre o faturado. Em andamento: sobre o contratado.
+              totalCents: billing ? (quote.status === "closed" && billing.billedCents > 0 ? billing.billedCents : billing.contractedCents) : quote.total_cents,
+              plannedCostCents: itemsPlannedCost === null ? null : itemsPlannedCost + addendaPlannedCost,
+            },
+            targetMarginPercent,
+          ),
           expenseService.listCategories(actor),
           (await getEmployeeService()).list(actor, today),
           costService.listQuoteOptions(actor),
@@ -125,7 +140,16 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     quote,
     visits,
     approvedBy: approvalResponse?.name ?? officeApproval?.metadata.requested_by?.trim() ?? null,
-    revenue,
+    revenue:
+      billing && billing.billedCents > 0
+        ? {
+            amount_cents: billing.billedCents,
+            competence_date: revenues.at(-1)?.competence_date ?? today,
+            contracted_cents: billing.contractedCents,
+            count: revenues.length,
+            invoice_numbers: invoices,
+          }
+        : null,
     receivedCents: receivables ? receivables.reduce((sum, item) => sum + (item.received_cents ?? 0), 0) : permissionService.canManageFinance(active.role) ? 0 : null,
     today,
     timezone: profile.timezone,
@@ -151,11 +175,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
               areas={areas}
             />
           ) : null}
-          {(quote.status === "approved" || quote.status === "closed") && permissionService.canCloseQuotes(active.role) ? (
-            <InvoiceNumberButton quoteId={quote.id} current={quote.invoice_number ?? null} />
-          ) : quote.invoice_number ? (
-            <Badge variant="outline">NF {quote.invoice_number}</Badge>
-          ) : null}
+          {invoices ? <Badge variant="outline">NF {invoices}</Badge> : null}
         </div>
         <p className="text-sm text-muted-foreground">{dates.join(" · ")}</p>
         {viewText ? (
@@ -205,12 +225,16 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           </CardContent>
         </Card>
       ) : null}
+      {billing && (quote.status === "approved" || quote.status === "closed") ? (
+        <BillingSection quoteId={quote.id} status={quote.status} totalCents={quote.total_cents} billing={billing} revenues={revenues} addenda={addenda} today={today} />
+      ) : null}
       {receivables ? (
         <Card>
           <CardHeader>
             <CardTitle>Recebimentos</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Recebido {formatCents(receivables.reduce((sum, item) => sum + (item.received_cents ?? 0), 0))} de {formatCents(revenue?.amount_cents ?? quote.total_cents)}
+              Recebido {formatCents(receivables.reduce((sum, item) => sum + (item.received_cents ?? 0), 0))} de {formatCents(billing?.billedCents ?? quote.total_cents)}
+              {quote.status === "approved" ? " faturado até aqui" : ""}
             </p>
           </CardHeader>
           <CardContent>
@@ -234,6 +258,13 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
           expenseOptions={costs.options}
           today={today}
           planned={{ items, discountCents: quote.discount_cents, totalCents: quote.total_cents }}
+          revenueHint={
+            billing && quote.status === "closed" && billing.billedCents > 0
+              ? "Total faturado"
+              : (quote.addenda_cents ?? 0) > 0
+                ? "Orçamento + aditivos"
+                : "Total do orçamento"
+          }
           pdf={{
             companyName: active.name,
             quoteNumber: formatQuoteNumber(quote.number),
@@ -277,7 +308,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
             })}
             contact={primaryContact ? { name: primaryContact.name, phone: isDemo ? brand.salesWhatsapp : primaryContact.phone } : null}
             publicUrl={allowsPublicLink ? getPublicQuoteUrl(quote.public_token) : null}
-            revenue={revenue}
+            billing={billing}
             canClose={permissionService.canCloseQuotes(active.role)}
             canDelete={permissionService.canDeleteRecords(active.role)}
             today={today}

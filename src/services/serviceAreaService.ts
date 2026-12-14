@@ -89,16 +89,17 @@ export interface AreaResult {
 }
 
 /**
- * Soma o resultado de cada serviço faturado no mês pela área dele. O resultado de cada serviço vem da
- * mesma conta da tela de Serviços (gastos ligados, horas, taxa do cartão, antecipação), então os totais
- * batem com o "Resultado por serviço". O que não tem área vai para "Sem área", para o total não sumir.
- * Do maior lucro para o menor.
+ * Soma o resultado de cada faturamento do mês pela área do serviço. O resultado vem da mesma conta da
+ * tela de Serviços (gastos ligados, horas, taxa do cartão, antecipação); na obra por medição, cada
+ * medição leva a parte dela. Assim os totais batem com o "Resultado por serviço". O que não tem área
+ * vai para "Sem área", para o total não sumir. Do maior lucro para o menor.
  */
 export function groupResultsByArea(
-  revenues: { quote_id: string; amount_cents: number; area_id?: string | null; area_name?: string | null }[],
-  resultCentsByQuote: Map<string, number>,
+  revenues: { id: string; quote_id: string; amount_cents: number; area_id?: string | null; area_name?: string | null }[],
+  resultCentsByRevenue: Map<string, number>,
 ): AreaResult[] {
   const rows = new Map<string, AreaResult>();
+  const servicesByArea = new Map<string, Set<string>>();
   for (const revenue of revenues) {
     const key = revenue.area_id ?? "";
     const row = rows.get(key) ?? {
@@ -110,8 +111,12 @@ export function groupResultsByArea(
       resultCents: 0,
       marginPercent: null,
     };
-    const result = resultCentsByQuote.get(revenue.quote_id) ?? revenue.amount_cents;
-    row.services += 1;
+    const result = resultCentsByRevenue.get(revenue.id) ?? revenue.amount_cents;
+    // Duas medições do mesmo serviço no mês contam como um serviço.
+    const services = servicesByArea.get(key) ?? new Set<string>();
+    services.add(revenue.quote_id);
+    servicesByArea.set(key, services);
+    row.services = services.size;
     row.revenueCents += revenue.amount_cents;
     row.resultCents += result;
     row.costCents += revenue.amount_cents - result;

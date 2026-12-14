@@ -82,6 +82,27 @@ describe("do começo ao fim", () => {
     expect(states({ ...input, receivedCents: 500000 }).payment).toBe("done");
   });
 
+  it("por medição: em andamento mostra o faturado do contratado; concluído conta as medições", () => {
+    const approved: JourneyInput = {
+      ...base,
+      quote: { ...base.quote, status: "approved", sent_at: "2026-11-03T13:00:00Z", approved_at: "2026-11-04T13:00:00Z" },
+      visits: [visit({})],
+      revenue: { amount_cents: 3_000_000, competence_date: "2026-11-12", contracted_cents: 11_000_000, count: 1, invoice_numbers: "101" },
+      receivedCents: 0,
+    };
+    const billing = buildServiceJourney(approved).find((step) => step.key === "billing");
+    expect(billing?.state).toBe("current");
+    expect(billing?.detail.replace(/\s/g, " ")).toBe("R$ 30.000,00 de R$ 110.000,00 faturado · NF 101");
+    expect(buildServiceJourney(approved).find((step) => step.key === "payment")).toMatchObject({ state: "current" });
+
+    const closed = buildServiceJourney({
+      ...approved,
+      quote: { ...approved.quote, status: "closed", closed_at: "2026-12-12T13:00:00Z" },
+      revenue: { amount_cents: 11_000_000, competence_date: "2026-12-12", count: 3, invoice_numbers: "101, 102 e 103" },
+    }).find((step) => step.key === "billing");
+    expect(closed?.detail.replace(/\s/g, " ")).toBe("R$ 110.000,00 em 3 medições, a última em 12/12/2026 · NF 101, 102 e 103");
+  });
+
   it("quem não vê o financeiro não recebe a etapa do recebimento", () => {
     expect(buildServiceJourney({ ...base, receivedCents: null }).map((step) => step.key)).not.toContain("payment");
   });
