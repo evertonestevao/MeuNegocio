@@ -107,7 +107,7 @@ function parseTrialDays(formData: FormData): number {
   const text = typeof raw === "string" ? raw.trim() : "";
   if (text === "") return DEFAULT_TRIAL_DAYS;
   if (!/^\d{1,2}$/.test(text) || Number(text) > 90) {
-    throw new z.ZodError([{ code: "custom", path: ["trialDays"], message: "Dias de teste: use um número de 0 a 90, ou deixe vazio para 7." }]);
+    throw new z.ZodError([{ code: "custom", path: ["trialDays"], message: `Dias de teste: use um número de 0 a 90, ou deixe vazio para ${DEFAULT_TRIAL_DAYS}.` }]);
   }
   return Number(text);
 }

@@ -783,7 +783,7 @@ describe("teste grátis", () => {
     expect(await billing.getAccessState("company-1", NOW)).toEqual({ hasAccess: false, inCardlessTrial: false, trialEndsAt: null, trialAvailable: true, courtesyEndsOn: null });
   });
 
-  it("teste sem cartão: 7 dias do plano completo, sem gateway e sem renovar", async () => {
+  it("teste sem cartão: 14 dias do plano completo, sem gateway e sem renovar", async () => {
     const state = { plans: plans(), subscriptions: [] as Subscription[] };
     const billing = createBillingService(makeRepo(state));
     const trial = await billing.startCardlessTrial("company-1", NOW);
@@ -792,12 +792,12 @@ describe("teste grátis", () => {
       status: "trialing",
       renews: false,
       external_subscription_id: null,
-      current_period_end: "2026-11-12T12:00:00.000Z",
+      current_period_end: "2026-11-19T12:00:00.000Z",
     });
     expect(isCardlessTrial(trial)).toBe(true);
-    expect(await billing.getAccessState("company-1", NOW)).toMatchObject({ hasAccess: true, inCardlessTrial: true, trialEndsAt: "2026-11-12T12:00:00.000Z", trialAvailable: false, courtesyEndsOn: null });
-    // Depois do sétimo dia, perde o acesso e não ganha outro teste.
-    expect(await billing.getAccessState("company-1", new Date("2026-11-12T12:00:01Z"))).toMatchObject({ hasAccess: false, trialAvailable: false, courtesyEndsOn: null });
+    expect(await billing.getAccessState("company-1", NOW)).toMatchObject({ hasAccess: true, inCardlessTrial: true, trialEndsAt: "2026-11-19T12:00:00.000Z", trialAvailable: false, courtesyEndsOn: null });
+    // Depois do 14º dia, perde o acesso e não ganha outro teste.
+    expect(await billing.getAccessState("company-1", new Date("2026-11-19T12:00:01Z"))).toMatchObject({ hasAccess: false, trialAvailable: false, courtesyEndsOn: null });
     await expect(billing.startCardlessTrial("company-1", NOW)).rejects.toMatchObject({ code: "conflict" });
   });
 

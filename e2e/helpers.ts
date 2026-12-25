@@ -25,7 +25,7 @@ export async function completeCompany(page: Page, company: string) {
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
-/** Cria conta nova + primeira empresa (nos 7 dias grátis do mensal) e chega ao dashboard. */
+/** Cria conta nova + primeira empresa (nos 14 dias grátis do mensal) e chega ao dashboard. */
 export async function signupAndOnboard(
   page: Page,
   { email, password, name, company }: {
@@ -36,7 +36,7 @@ export async function signupAndOnboard(
   },
 ) {
   await signupUntilSubscribe(page, { email, password, name });
-  await page.getByRole("button", { name: "Começar agora: 7 dias grátis" }).click();
+  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
   await completeCompany(page, company);
   await expect(page.locator("main").getByText(company).first()).toBeVisible();
 }
@@ -70,10 +70,10 @@ export async function signupWithCardlessTrial(
   await expect(page.locator("main").getByText(company).first()).toBeVisible();
 }
 
-/** Na tela de assinar, começa os 7 dias grátis do mensal (gateway de teste) e volta ao painel. */
+/** Na tela de assinar, começa os 14 dias grátis do mensal (gateway de teste) e volta ao painel. */
 export async function startTrial(page: Page) {
   await expect(page).toHaveURL(/\/assinar/);
-  await page.getByRole("button", { name: "Começar agora: 7 dias grátis" }).click();
+  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
 

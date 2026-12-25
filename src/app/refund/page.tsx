@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Política de Reembolso" };
 const sections: LegalSection[] = [
   {
     title: "1. Direito de arrependimento",
-    body: "Na primeira contratação de um plano pago, você pode desistir em até 7 dias corridos e receber o valor integral de volta (Código de Defesa do Consumidor, art. 49). Depois do estorno, a assinatura é encerrada e o acesso ao painel fica pausado até assinar de novo, com os dados guardados.",
+    body: "Na primeira contratação de um plano pago, você pode desistir em até 7 dias corridos, contados da primeira cobrança, e receber o valor integral de volta (Código de Defesa do Consumidor, art. 49). Vale para o plano mensal e para o anual (e os demais planos em ciclo): no anual, nenhuma parcela restante é cobrada.\nO teste grátis não reduz esse prazo: durante o teste nada é cobrado, e os 7 dias só começam na primeira cobrança.\nDepois do estorno, a assinatura é encerrada e o acesso ao painel fica pausado até assinar de novo, com os dados guardados.",
   },
   {
     title: "2. Cancelamento",
@@ -32,5 +32,5 @@ const sections: LegalSection[] = [
 ];
 
 export default function RefundPage() {
-  return <LegalPage title="Política de Reembolso" updatedAt="03/12/2026" sections={sections} />;
+  return <LegalPage title="Política de Reembolso" updatedAt="25/12/2026" sections={sections} />;
 }

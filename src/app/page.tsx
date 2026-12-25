@@ -4,6 +4,7 @@ import { ArrowRight, Check, MessageCircle } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { brand, salesWhatsappHref } from "@/config/brand";
+import { DEFAULT_TRIAL_DAYS } from "@/config/paymentMethods";
 import { BrowserFrame, PhoneFrame } from "@/features/marketing/components/device-frames";
 import { SampleCharts } from "@/features/marketing/components/sample-charts";
 import { SampleServiceResult } from "@/features/marketing/components/sample-service-result";
@@ -70,7 +71,7 @@ export default async function LandingPage() {
             <p style={{ "--lp-delay": "160ms" } as React.CSSProperties} className="lp-enter max-w-2xl text-pretty text-sidebar-foreground/80 lg:text-lg">{hero.description}</p>
             <div style={{ "--lp-delay": "240ms" } as React.CSSProperties} className="lp-fade flex flex-wrap justify-center gap-3">
               <Button size="lg" className={YELLOW_BUTTON} nativeButton={false} render={signupOpen ? <Link href="/comecar" /> : <a href={contactHref} target="_blank" rel="noreferrer" />}>
-                {signupOpen ? "Assinar com período de teste grátis" : "Falar com a gente"} <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover/button:translate-x-0.5" aria-hidden />
+                {signupOpen ? `Testar ${DEFAULT_TRIAL_DAYS} dias grátis` : "Falar com a gente"} <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover/button:translate-x-0.5" aria-hidden />
               </Button>
               <Button
                 size="lg"

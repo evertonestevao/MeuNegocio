@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { AuthForm } from "@/features/auth/components/auth-form";
 import { TermsCheckboxes } from "@/features/terms/components/terms-checkboxes";
 import { startSignupAction } from "@/server/actions/signup";
+import { DEFAULT_TRIAL_DAYS } from "@/config/paymentMethods";
 
 export interface LeadFormValues {
   fullName: string;
@@ -24,7 +25,7 @@ export function LeadForm({ initial }: { initial?: LeadFormValues }) {
       <p className="flex gap-3 rounded-xl border-2 border-primary/30 bg-primary/5 px-4 py-3 text-sm">
         <Gift className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         <span>
-          <strong className="font-semibold">Você começa com um período de teste grátis.</strong>{" "}
+          <strong className="font-semibold">Os primeiros {DEFAULT_TRIAL_DAYS} dias são grátis.</strong>{" "}
           <span className="text-muted-foreground">Escolha o plano no próximo passo. Se cancelar nesse período, não paga nada.</span>
         </span>
       </p>

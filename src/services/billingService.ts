@@ -5,6 +5,7 @@ import type { NormalizedPaymentEvent } from "@/types/billing";
 import type { Plan, Subscription } from "@/types/database";
 import { isBetterPlanForOwner, isNoChargePlan, planMonthlyCents, planTermPayments } from "@/config/planFeatures";
 import { todayInTimezone } from "@/lib/dates";
+import { DEFAULT_TRIAL_DAYS } from "@/config/paymentMethods";
 
 /**
  * Regras de negócio de billing. Sem I/O direto: o repositório é injetado,
@@ -70,11 +71,11 @@ export interface PaymentEventResult {
 export const DEFAULT_PLAN_CODE = "free";
 
 /** Teste grátis: dias e plano, com tudo liberado. */
-export const TRIAL_DAYS = 7;
+export const TRIAL_DAYS = DEFAULT_TRIAL_DAYS;
 export const TRIAL_PLAN_CODE = "pro";
 /**
  * Teste sem cartão oferecido na tela de assinar. Desligado por decisão comercial: por enquanto só o
- * teste de 7 dias com cartão. Quem já está num teste sem cartão segue até o fim dele.
+ * teste com cartão. Quem já está num teste sem cartão segue até o fim dele.
  */
 export const CARDLESS_TRIAL_OFFERED = false;
 
@@ -586,7 +587,7 @@ export function createBillingService(repo: BillingRepository) {
   }
 
   /**
-   * Teste de 7 dias sem cartão, com o plano completo. Um por DONO (não por empresa:
+   * Teste sem cartão (TRIAL_DAYS), com o plano completo. Um por DONO (não por empresa:
    * criar empresa não tem limite). Grava com service_role: quem chama já conferiu
    * que o ator é o proprietário.
    */

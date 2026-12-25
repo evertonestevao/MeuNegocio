@@ -12,7 +12,8 @@ export const PAYMENT_METHOD_KEYS: PaymentMethodKey[] = PAYMENT_METHODS.map((meth
 /** Padrão: só cartão (adiar a 1ª cobrança do teste grátis exige cartão). */
 export const DEFAULT_PAYMENT_METHODS: PaymentMethodKey[] = ["credit_card"];
 
-export const DEFAULT_TRIAL_DAYS = 7;
+/** Dias de teste grátis. Um lugar só: planos novos, teste sem cartão, página inicial e cadastro leem daqui. */
+export const DEFAULT_TRIAL_DAYS = 14;
 
 export function paymentMethodLabel(key: string): string {
   return PAYMENT_METHODS.find((method) => method.key === key)?.label ?? key;

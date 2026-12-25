@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { brand } from "@/config/brand";
+import { DEFAULT_TRIAL_DAYS } from "@/config/paymentMethods";
 
 /**
  * Textos da página inicial. Só o que o produto faz hoje: nada de depoimento, número ou promessa
@@ -264,7 +265,7 @@ export const faq = [
   },
   {
     question: "Dá para testar antes de assinar?",
-    answer: "Sim. No plano mensal há um período de teste grátis, com tudo liberado: você cadastra o cartão e a primeira cobrança só acontece no fim do teste. Cancele antes e não pague nada.",
+    answer: `Sim. São ${DEFAULT_TRIAL_DAYS} dias grátis, no plano mensal e no anual, com tudo liberado: você cadastra o cartão e a primeira cobrança só acontece no fim do teste. Cancele antes e não pague nada. E, se você se arrepender depois da primeira cobrança, tem 7 dias para pedir o dinheiro de volta.`,
   },
   {
     question: "Como funciona o pagamento e o cancelamento?",

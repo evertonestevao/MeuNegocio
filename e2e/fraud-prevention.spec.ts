@@ -29,13 +29,13 @@ test("declaração, conferência do CNPJ, denúncia e suspensão ficam guardadas
 
   // Dona de verdade: nome confere com a razão social e ela está no quadro de sócios.
   await signupUntilSubscribe(page, { email: uniqueEmail("dona"), password: PASSWORD, name: "Ana Lima" });
-  await page.getByRole("button", { name: "Começar agora: 7 dias grátis" }).click();
+  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
   await finishWithCnpj(page, honest, "11.222.333/0001-81");
 
   // CNPJ com dígito errado é recusado antes de gravar.
   const other = await (await browser.newContext()).newPage();
   await signupUntilSubscribe(other, { email: uniqueEmail("golpe"), password: PASSWORD, name: "Bruno Souza" });
-  await other.getByRole("button", { name: "Começar agora: 7 dias grátis" }).click();
+  await other.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
   await expect(other).toHaveURL(/\/onboarding/);
   await other.getByLabel("Nome da empresa").fill(impostor);
   await other.getByLabel("Telefone ou WhatsApp").fill("(14) 98888-0000");
