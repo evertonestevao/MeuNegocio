@@ -344,7 +344,7 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 O rodapé mostra os dados legais da empresa (`brand.legal` em `src/config/brand.ts`): razão social,
 CNPJ, endereço, email de suporte e do encarregado de dados.
 
-> Os textos de `/terms`, `/privacy` e `/refund` são **esqueletos sem valor jurídico**. Precisam de
+> Os textos de `/terms`, `/privacy` e `/refund` descrevem o que o sistema faz, mas **ainda não foram revisados por advogado**. Precisam de
 > revisão profissional antes do uso com clientes reais.
 
 ## 13. Operação: health check, erros e rate limit

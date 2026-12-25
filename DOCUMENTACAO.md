@@ -23,8 +23,8 @@ Quatro **placeholders deliberados** precisam ser trocados antes de qualquer clie
       Troque em `src/config/brand.ts` (nome/tagline) e `src/app/globals.css` (`--primary` e
       `--chart-*`; ao mudar os `--chart-*`, revalide com o validador de paleta — daltonismo/contraste).
 - [ ] **Dados legais e políticas** — `brand.legal` (razão social, CNPJ, endereço, emails de suporte e
-      do encarregado) em `src/config/brand.ts`, e os textos de `/privacy` e `/refund` (esqueletos sem
-      valor jurídico, com aviso na própria página).
+      do encarregado) em `src/config/brand.ts`, e os textos de `/privacy` e `/refund` (ainda sem
+      revisão de advogado; a faixa de "Texto de exemplo" saiu em 25/12/2026 por decisão do dono).
 
 E ainda: `ERROR_REPORTER=sentry` + `SENTRY_DSN` + `APP_ENV=production` para monitorar erros,
 `/api/health` no monitor de uptime, `RATE_LIMIT_STORE=redis` (Upstash) em produção multi-instância, SMTP/Resend para os

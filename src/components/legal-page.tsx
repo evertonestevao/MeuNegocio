@@ -19,15 +19,6 @@ export function LegalPage({ title, updatedAt, sections }: LegalPageProps) {
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">Última atualização: {updatedAt}</p>
 
-      <p
-        role="note"
-        className="mt-6 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-      >
-        <strong>Texto de exemplo.</strong> Este conteúdo é um esqueleto sem valor jurídico e
-        deve ser substituído por texto revisado por profissional jurídico antes do uso com
-        clientes reais.
-      </p>
-
       <div className="mt-8 flex flex-col gap-6">
         {sections.map((section) => (
           <section key={section.title}>
