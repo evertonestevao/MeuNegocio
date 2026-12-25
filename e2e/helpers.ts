@@ -36,7 +36,7 @@ export async function signupAndOnboard(
   },
 ) {
   await signupUntilSubscribe(page, { email, password, name });
-  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
+  await startMonthlyTrial(page);
   await completeCompany(page, company);
   await expect(page.locator("main").getByText(company).first()).toBeVisible();
 }
@@ -70,10 +70,20 @@ export async function signupWithCardlessTrial(
   await expect(page.locator("main").getByText(company).first()).toBeVisible();
 }
 
+/** Escolhe o plano pelo nome exato: o stage pode ter outros planos à venda, e um deles vir selecionado. */
+export async function choosePlan(page: Page, name: "Mensal" | "Anual") {
+  await page.getByRole("radio", { name: new RegExp(`(^|\\s)${name} R\\$`) }).click();
+}
+
+export async function startMonthlyTrial(page: Page) {
+  await choosePlan(page, "Mensal");
+  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
+}
+
 /** Na tela de assinar, começa os 14 dias grátis do mensal (gateway de teste) e volta ao painel. */
 export async function startTrial(page: Page) {
   await expect(page).toHaveURL(/\/assinar/);
-  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
+  await startMonthlyTrial(page);
   await expect(page).toHaveURL(/\/dashboard/);
 }
 

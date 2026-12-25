@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { completeCompany, PASSWORD, uniqueEmail } from "./helpers";
+import { completeCompany, PASSWORD, uniqueEmail, startMonthlyTrial } from "./helpers";
 import { admin } from "./reseller-helpers";
 
 async function leadOf(email: string) {
@@ -40,7 +40,7 @@ test("cadastro em etapas: nome e e-mail guardados antes da senha, assinatura e d
   expect((await leadOf(email)).stage).toBe("account");
 
   // Sem os dados da empresa, o painel manda de volta para o último passo.
-  await page.getByRole("button", { name: "Começar agora: 14 dias grátis" }).click();
+  await startMonthlyTrial(page);
   await expect(page).toHaveURL(/\/onboarding/);
   await expect(page.locator("aside[data-mesmo-painel]")).toHaveCount(1);
   await page.goto("/dashboard/quotes");
