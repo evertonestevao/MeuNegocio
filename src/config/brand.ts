@@ -11,8 +11,11 @@ export const brand = {
   splashTagline: "Seu negócio, sem complicação",
   /** WhatsApp comercial, só dígitos e com DDI: destino de "Quero contratar". */
   salesWhatsapp: "5514997122258",
-  /** Domínio público (links de email usam APP_URL do servidor). */
-  url: "https://negocioapp.com.br",
+  /**
+   * Endereço público definitivo, com www: o domínio sem www redireciona para ele. É o endereço
+   * canônico para buscadores (sitemap, robots, canonical). Links de email usam APP_URL do servidor.
+   */
+  url: "https://www.negocioapp.com.br",
   /**
    * Dados legais exibidos no rodapé e nas páginas de política (Decreto 7.962/2013).
    * MEI: usamos só a cidade/UF para não expor o endereço residencial. Se um dia

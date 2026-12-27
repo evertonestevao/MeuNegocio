@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { brand } from "@/config/brand";
+import { isIndexable } from "@/config/seo";
 import { PwaSplash } from "@/features/pwa/components/pwa-splash";
 import { ServiceWorkerRegister } from "@/features/pwa/components/service-worker-register";
 import { ThemeProvider } from "@/providers/theme-provider";
@@ -27,6 +28,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(brand.url),
+  // Stage e prévias ficam fora dos buscadores; na produção vale o padrão (indexar).
+  robots: isIndexable() ? undefined : { index: false, follow: false },
   title: {
     default: brand.name,
     template: `%s · ${brand.name}`,

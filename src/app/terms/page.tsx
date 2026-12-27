@@ -5,7 +5,7 @@ import { createSupabaseTermsRepository } from "@/repositories/supabase/termsRepo
 import { getSupabaseServerClient } from "@/server/supabase-server";
 import { createTermsService } from "@/services/termsService";
 
-export const metadata: Metadata = { title: "Termos de Uso" };
+export const metadata: Metadata = { title: "Termos de Uso", alternates: { canonical: "/terms" } };
 
 /** Página PÚBLICA com a versão vigente dos termos (linkada no onboarding). */
 export default async function TermsPage() {

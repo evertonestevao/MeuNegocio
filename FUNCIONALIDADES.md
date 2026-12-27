@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-25 (14 dias de teste grátis no Mensal e no Anual, e 7 dias para desistir contados da primeira cobrança; faturamento por medição, com nota fiscal em cada faturamento, e aditivo de obra; cortesia com prazo, também aberta a todos; área do serviço e resultado por área no Financeiro; número da nota fiscal no fechamento e no orçamento)
+**Última atualização:** 2026-12-27 (página inicial preparada para buscadores: robots.txt, sitemap, endereço canônico, prévia de compartilhamento e dados estruturados; 14 dias de teste grátis no Mensal e no Anual, e 7 dias para desistir contados da primeira cobrança; faturamento por medição, com nota fiscal em cada faturamento, e aditivo de obra; cortesia com prazo, também aberta a todos; área do serviço e resultado por área no Financeiro; número da nota fiscal no fechamento e no orçamento)
 
 ## Sumário
 
@@ -340,6 +340,13 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 | `/denunciar` | Denúncia de uso indevido, sem login (seção 27). Também no rodapé da página inicial e no fim do link de cada orçamento. |
 | `/demo` | Demonstração sem login: abre as telas reais de `/dashboard` com uma empresa fictícia (seção 26). |
 | `/orcamento/[token]` | Link de aprovação do orçamento (seção 18). Sem login e fora de buscadores. |
+
+**Buscadores (Google, Bing):** só a produção é indexada (`VERCEL_ENV=production`, regras em `src/config/seo.ts`).
+Lá, `/robots.txt` libera as páginas públicas e esconde o sistema logado, a demonstração, os links privados
+(orçamento, convite, indicação), o cadastro e a API; `/sitemap.xml` lista `/`, `/terms`, `/privacy` e `/refund`.
+O endereço canônico é sempre o com www (`brand.url`). A página inicial traz a prévia de compartilhamento
+(`/opengraph-image`, usada no WhatsApp e redes sociais) e dados estruturados de software (schema.org). No stage e
+nas prévias da Vercel, o `robots.txt` bloqueia tudo e as páginas saem com `noindex`.
 
 O rodapé mostra os dados legais da empresa (`brand.legal` em `src/config/brand.ts`): razão social,
 CNPJ, endereço, email de suporte e do encarregado de dados.

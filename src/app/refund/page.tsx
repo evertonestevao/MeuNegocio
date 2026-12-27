@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal-page";
 import { brand } from "@/config/brand";
 
-export const metadata: Metadata = { title: "Política de Reembolso" };
+export const metadata: Metadata = { title: "Política de Reembolso", alternates: { canonical: "/refund" } };
 
 const sections: LegalSection[] = [
   {

@@ -14,9 +14,44 @@ import { isSignupOpen } from "@/server/signup";
 // O cadastro aberto ou fechado vem do servidor: a página não pode ficar presa ao build.
 export const dynamic = "force-dynamic";
 
+const pageTitle = `${brand.name} — ${brand.tagline}`;
+
 export const metadata: Metadata = {
-  title: { absolute: `${brand.name} — ${brand.tagline}` },
+  title: { absolute: pageTitle },
   description: hero.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: "/",
+    siteName: brand.name,
+    title: pageTitle,
+    description: hero.description,
+  },
+  twitter: { card: "summary_large_image", title: pageTitle, description: hero.description },
+};
+
+/** Dados estruturados (schema.org): dizem ao Google que a página é de um software para empresas. */
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: brand.name,
+      description: hero.description,
+      url: brand.url,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      inLanguage: "pt-BR",
+    },
+    {
+      "@type": "Organization",
+      name: brand.name,
+      url: brand.url,
+      logo: `${brand.url}/apple-icon.png`,
+      email: brand.legal.supportEmail,
+    },
+  ],
 };
 
 const YELLOW_BUTTON = "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90";
@@ -27,6 +62,10 @@ export default async function LandingPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-x-clip">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+      />
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4">
           <span className="flex items-center gap-2 font-semibold tracking-tight">
