@@ -345,7 +345,8 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 Lá, `/robots.txt` libera as páginas públicas e esconde o sistema logado, a demonstração, os links privados
 (orçamento, convite, indicação), o cadastro e a API; `/sitemap.xml` lista `/`, `/terms`, `/privacy` e `/refund`.
 O endereço canônico é sempre o com www (`brand.url`). A página inicial traz a prévia de compartilhamento
-(`/opengraph-image`, usada no WhatsApp e redes sociais) e dados estruturados de software (schema.org). No stage e
+(`/opengraph-image`, usada no WhatsApp e redes sociais: nome, frase e a tela real do Financeiro no celular, com dados
+fictícios, gerada junto das telas da página inicial) e dados estruturados de software (schema.org). No stage e
 nas prévias da Vercel, o `robots.txt` bloqueia tudo e as páginas saem com `noindex`.
 
 O rodapé mostra os dados legais da empresa (`brand.legal` em `src/config/brand.ts`): razão social,

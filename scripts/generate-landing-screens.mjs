@@ -38,6 +38,12 @@ const phone = await (await browser.newContext(PHONE)).newPage();
 await phone.goto(`${BASE}/demo`);
 await capture(phone, "/dashboard", "inicio-celular.jpg");
 
+// Financeiro no celular, para a prévia de compartilhamento (src/app/opengraph-image.tsx): um pouco
+// mais alto, para o gráfico dos últimos 6 meses aparecer inteiro acima das abas.
+const phoneTall = await (await browser.newContext({ ...PHONE, viewport: { width: 390, height: 900 } })).newPage();
+await phoneTall.goto(`${BASE}/demo`);
+await capture(phoneTall, "/dashboard/finance", "financeiro-celular.jpg");
+
 // A ordem de serviço, como o técnico vê em campo.
 await phone.goto(`${BASE}/demo?perfil=tecnico`);
 await phone.goto(`${BASE}/dashboard/my-visits`);
