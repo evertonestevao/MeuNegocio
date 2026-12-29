@@ -105,6 +105,15 @@ A página inicial (`src/app/page.tsx`) vende o produto com telas reais e a demon
 - A demonstração precisa mostrar a funcionalidade nova com dados que façam sentido (`src/server/demo/fixtures.json`) e continuar sem tocar no banco.
 - Confira as imagens geradas antes de commitar: sem faixa da demonstração, sem dado real, sem tela vazia.
 
+### Apresentação (`/apresentacao`)
+
+A apresentação comercial lê os mesmos textos e telas da página inicial (`src/features/marketing/content.ts` e `LANDING_SCREENS`): o que muda lá muda nela sozinho. O que só ela usa fica em `src/features/presentation/content.ts`.
+
+- Mudança no sistema que torne falso algo da apresentação (um título de slide, uma dúvida, um botão do fechamento) **atualiza a apresentação no mesmo commit**, junto da página inicial.
+- Funcionalidade nova que vira argumento de venda entra em `content.ts` (e aparece nos dois lugares); se pedir um slide próprio, ele vai em `src/app/apresentacao/page.tsx`.
+- As dúvidas da apresentação são escolhidas pela pergunta exata em `faq`; o teste `src/features/presentation/presentationContent.test.ts` falha se uma delas for renomeada ou removida.
+- Confira os slides no computador (1366x768 e 1440x900) e no celular depois de mudar: nada cortado, nada escondido atrás das setas ou do contador.
+
 ## Testes
 
 - Toda function de `services` com regra de negócio (ex: `canAccessFeature`, cálculo de limite de plano) precisa de teste unitário

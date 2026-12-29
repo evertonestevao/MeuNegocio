@@ -6,7 +6,7 @@ arquitetura e deploy, veja [DOCUMENTACAO.md](DOCUMENTACAO.md).
 > **Mantenha este arquivo atualizado.** Toda mudança que cria, altera ou remove uma
 > funcionalidade atualiza a seção correspondente no mesmo commit.
 
-**Última atualização:** 2026-12-27 (página inicial preparada para buscadores: robots.txt, sitemap, endereço canônico, prévia de compartilhamento e dados estruturados; 14 dias de teste grátis no Mensal e no Anual, e 7 dias para desistir contados da primeira cobrança; faturamento por medição, com nota fiscal em cada faturamento, e aditivo de obra; cortesia com prazo, também aberta a todos; área do serviço e resultado por área no Financeiro; número da nota fiscal no fechamento e no orçamento)
+**Última atualização:** 2026-12-29 (apresentação comercial em `/apresentacao`, com os mesmos textos e telas da página inicial; página inicial preparada para buscadores: robots.txt, sitemap, endereço canônico, prévia de compartilhamento e dados estruturados; 14 dias de teste grátis no Mensal e no Anual, e 7 dias para desistir contados da primeira cobrança; faturamento por medição, com nota fiscal em cada faturamento, e aditivo de obra; cortesia com prazo, também aberta a todos; área do serviço e resultado por área no Financeiro; número da nota fiscal no fechamento e no orçamento)
 
 ## Sumário
 
@@ -334,6 +334,7 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 | Página | Conteúdo |
 |---|---|
 | `/` | Landing page: com o cadastro aberto, "Assinar" no topo, "Testar 14 dias grátis" no início e "Assinar agora" no fim levam ao cadastro em etapas; proposta, dores, caminho do serviço, telas reais do sistema com dados fictícios (`public/landing/`), gráficos de exemplo avisados como fictícios, animações sutis que respeitam a preferência de menos movimento, bloco "Você sabe quanto sobrou no último serviço?" com exemplo fictício de resultado de um serviço, funções, contato pelo WhatsApp comercial (sem planos nem preços por enquanto), dúvidas e dados legais. O texto fica em `src/features/marketing/content.ts`. |
+| `/apresentacao` | Apresentação comercial em tela cheia, um slide por vez (13): proposta, dores, lucro por serviço, caminho do serviço, as cinco telas reais da página inicial, números de exemplo avisados como fictícios, funções, seis dúvidas e o fechamento com "Testar 14 dias grátis" (ou "Quero contratar" com o cadastro fechado), "Ver demonstração" e WhatsApp. Troca de slide pela roda do mouse ou trackpad (um gesto, um slide), setas do teclado, Page Up/Down, Espaço, Home/End, setas na tela e pontos na lateral; no celular, deslizando. O número do slide fica no endereço (`/apresentacao#5` abre no quinto). Os textos e as telas vêm de `src/features/marketing/content.ts`, os mesmos da página inicial; o que só a apresentação usa fica em `src/features/presentation/content.ts`. Sem planos nem preços. |
 | `/terms` | Termos de Uso vigentes (versionados no banco). |
 | `/privacy` | Política de Privacidade: controlador e operador, dados da conta e das empresas, fotos e assinaturas em campo, link de aprovação, bases legais, suboperadores, cookies, retenção e direitos. |
 | `/refund` | Política de Reembolso: arrependimento em 7 dias contados da primeira cobrança (CDC; o teste grátis não reduz o prazo), no mensal e no anual, cancelamento, o que acontece sem assinatura (dados guardados, acesso pausado), membros extras e como pedir. |
@@ -343,7 +344,7 @@ Código: `src/services/auditService.ts`, `src/server/audit.ts`.
 
 **Buscadores (Google, Bing):** só a produção é indexada (`VERCEL_ENV=production`, regras em `src/config/seo.ts`).
 Lá, `/robots.txt` libera as páginas públicas e esconde o sistema logado, a demonstração, os links privados
-(orçamento, convite, indicação), o cadastro e a API; `/sitemap.xml` lista `/`, `/terms`, `/privacy` e `/refund`.
+(orçamento, convite, indicação), o cadastro e a API; `/sitemap.xml` lista `/`, `/apresentacao`, `/terms`, `/privacy` e `/refund`.
 O endereço canônico é sempre o com www (`brand.url`). A página inicial traz a prévia de compartilhamento
 (`/opengraph-image`, usada no WhatsApp e redes sociais: nome, frase e a tela real do Financeiro no celular, com dados
 fictícios, gerada junto das telas da página inicial) e dados estruturados de software (schema.org). No stage e

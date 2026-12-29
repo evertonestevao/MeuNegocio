@@ -228,6 +228,32 @@
   }
 }
 
+/* Apresentação (/apresentacao): o conteúdo do slide entra quando ele vira o atual. Botão só muda a opacidade. */
+.deck[data-ready] .deck-rise,
+.deck[data-ready] .deck-fade {
+  opacity: 0;
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.5s ease-out;
+  transition-delay: var(--deck-delay, 0ms);
+}
+
+.deck[data-ready] .deck-rise {
+  transform: translateY(18px);
+}
+
+.deck[data-ready] [data-active="true"] .deck-rise,
+.deck[data-ready] [data-active="true"] .deck-fade {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck[data-ready] .deck-rise {
+    transform: none;
+  }
+}
+
 /* Entrada do aplicativo instalado: só no modo standalone e uma vez por abertura. */
 .pwa-splash {
   display: none;
