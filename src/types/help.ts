@@ -15,6 +15,8 @@ export interface HelpArticle {
   screens: string[];
   /** Quem vê o artigo; sem isso, todos. */
   roles?: RoleCode[];
+  /** Mostra o vídeo do passo a passo (src/features/walkthrough) acima dos passos. */
+  video?: "walkthrough";
 }
 
 export type HelpCategory = "comece" | "orcamentos" | "agenda" | "clientes" | "dinheiro" | "equipe" | "conta";

@@ -11,7 +11,7 @@ export function isIndexable(env: Record<string, string | undefined> = process.en
 }
 
 /** Páginas públicas que entram no sitemap. Tudo o mais é tela do sistema ou link privado. */
-export const SITEMAP_PATHS = ["/", "/apresentacao", "/terms", "/privacy", "/refund"] as const;
+export const SITEMAP_PATHS = ["/", "/apresentacao", "/passo-a-passo", "/terms", "/privacy", "/refund"] as const;
 
 /** Áreas que não interessam a buscadores: sistema logado, links privados, cadastro e API. */
 export const CRAWLER_BLOCKED_PREFIXES = [
@@ -50,7 +50,7 @@ export function buildRobots(indexable: boolean): MetadataRoute.Robots {
 export function buildSitemap(): MetadataRoute.Sitemap {
   return SITEMAP_PATHS.map((path) => ({
     url: absoluteUrl(path),
-    changeFrequency: path === "/" ? "weekly" : path === "/apresentacao" ? "monthly" : "yearly",
-    priority: path === "/" ? 1 : path === "/apresentacao" ? 0.7 : 0.3,
+    changeFrequency: path === "/" ? "weekly" : path === "/apresentacao" || path === "/passo-a-passo" ? "monthly" : "yearly",
+    priority: path === "/" ? 1 : path === "/apresentacao" || path === "/passo-a-passo" ? 0.7 : 0.3,
   }));
 }

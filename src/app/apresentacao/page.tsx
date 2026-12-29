@@ -283,6 +283,9 @@ export default async function PresentationPage() {
           >
             {signupOpen ? `Testar ${DEFAULT_TRIAL_DAYS} dias grátis` : "Quero contratar"} <ArrowRight className="size-4" aria-hidden />
           </Button>
+          <Button size="lg" variant="outline" className={DARK_OUTLINE} nativeButton={false} render={<a href="/passo-a-passo" />}>
+            Ver o passo a passo
+          </Button>
           <Button size="lg" variant="outline" className={DARK_OUTLINE} nativeButton={false} render={<a href="/demo" />}>
             Ver demonstração
           </Button>

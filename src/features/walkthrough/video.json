@@ -1,0 +1,49 @@
+{
+  "version": "v1",
+  "src": "/passo-a-passo/v1/passo-a-passo.mp4",
+  "poster": "/passo-a-passo/v1/capa.jpg",
+  "captions": "/passo-a-passo/v1/legendas.vtt",
+  "duration": 248.74,
+  "chapters": [
+    {
+      "id": "cliente",
+      "title": "Cadastre o cliente",
+      "start": 3
+    },
+    {
+      "id": "orcamento",
+      "title": "Monte o orçamento",
+      "start": 55.53
+    },
+    {
+      "id": "envio",
+      "title": "Envie pelo WhatsApp",
+      "start": 101.7
+    },
+    {
+      "id": "aprovacao",
+      "title": "O cliente aprova pelo celular",
+      "start": 115.15
+    },
+    {
+      "id": "agenda",
+      "title": "Agende a equipe",
+      "start": 138.33
+    },
+    {
+      "id": "execucao",
+      "title": "O técnico faz o serviço pelo celular",
+      "start": 156.4
+    },
+    {
+      "id": "gastos",
+      "title": "Lance os gastos e veja quanto sobrou",
+      "start": 197.92
+    },
+    {
+      "id": "faturar",
+      "title": "Feche, fature e receba",
+      "start": 221.91
+    }
+  ]
+}

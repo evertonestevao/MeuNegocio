@@ -32,6 +32,7 @@ describe("seo", () => {
     expect(buildSitemap().map((entry) => entry.url)).toEqual([
       `${brand.url}/`,
       `${brand.url}/apresentacao`,
+      `${brand.url}/passo-a-passo`,
       `${brand.url}/terms`,
       `${brand.url}/privacy`,
       `${brand.url}/refund`,

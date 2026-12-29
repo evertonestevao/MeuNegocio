@@ -1,3 +1,4 @@
+import { brand } from "@/config/brand";
 import type { HelpArticle } from "@/types/help";
 
 /**
@@ -10,6 +11,22 @@ const OFFICE = ["owner", "admin", "member"] as const;
 const MANAGERS = ["owner", "admin"] as const;
 
 export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    slug: "passo-a-passo-em-video",
+    title: "Passo a passo em vídeo: do orçamento ao caixa",
+    category: "comece",
+    summary: "Veja um serviço inteiro no sistema, do cliente cadastrado ao dinheiro recebido, em capítulos.",
+    steps: [
+      "Toque num capítulo ao lado do vídeo para ir direto a ele: cliente, orçamento, envio, aprovação, agenda, execução, gastos e faturamento.",
+      "Cada capítulo também está por escrito, logo abaixo do vídeo, com o nome dos botões.",
+      "Os dados do vídeo são fictícios. Para treinar sem mexer nos seus dados, use a Demonstração no site.",
+    ],
+    tips: [`Mande o endereço ${brand.url.replace(/^https:\/\/(www\.)?/, "")}/passo-a-passo para quem vai começar a usar o sistema com você.`],
+    keywords: ["vídeo", "video", "tutorial", "passo a passo", "como usar", "começar", "treinamento"],
+    screens: [],
+    roles: [...MANAGERS],
+    video: "walkthrough",
+  },
   {
     slug: "comece-por-aqui",
     title: "Comece por aqui: os 5 primeiros passos",

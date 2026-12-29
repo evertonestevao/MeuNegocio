@@ -76,6 +76,9 @@ export default async function LandingPage() {
             <a href="/demo" className="hidden px-2 text-sm font-medium text-foreground hover:underline md:block">
               Demonstração
             </a>
+            <a href="/passo-a-passo" className="hidden px-2 text-sm text-muted-foreground hover:text-foreground md:block">
+              Passo a passo
+            </a>
             <a href="#telas" className="hidden px-2 text-sm text-muted-foreground hover:text-foreground md:block">
               Telas
             </a>

@@ -8,6 +8,9 @@ import { brand, salesWhatsappHref } from "@/config/brand";
 import { HELP_ARTICLES } from "@/features/help/articles";
 import { HELP_CATEGORIES } from "@/features/help/categories";
 import { articlesFor, findArticle } from "@/features/help/lookup";
+import { WalkthroughPlayer } from "@/features/walkthrough/components/walkthrough-player";
+import { WalkthroughSteps } from "@/features/walkthrough/components/walkthrough-steps";
+import { walkthroughChapters, walkthroughVideo } from "@/features/walkthrough/content";
 import { getActiveTenant } from "@/server/tenant";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -25,7 +28,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   const category = HELP_CATEGORIES.find((item) => item.key === article.category)?.label;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className={`mx-auto flex w-full flex-col gap-6 ${article.video ? "max-w-5xl" : "max-w-2xl"}`}>
       <Link href="/dashboard/ajuda" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Ajuda
       </Link>
@@ -34,6 +37,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
         <h1 className="font-heading text-2xl font-extrabold tracking-tight">{article.title}</h1>
         <p className="mt-1 text-muted-foreground">{article.summary}</p>
       </div>
+      {article.video === "walkthrough" ? <WalkthroughPlayer video={walkthroughVideo} chapters={walkthroughChapters} /> : null}
       <Card>
         <CardContent>
           <ol className="flex flex-col gap-4">
@@ -53,6 +57,12 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
               <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> {tip}
             </p>
           ))}
+        </div>
+      ) : null}
+      {article.video === "walkthrough" ? (
+        <div className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-muted-foreground">Cada passo, por escrito</h2>
+          <WalkthroughSteps chapters={walkthroughChapters} />
         </div>
       ) : null}
       {related.length ? (
