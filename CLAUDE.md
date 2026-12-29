@@ -116,11 +116,11 @@ A apresentação comercial lê os mesmos textos e telas da página inicial (`src
 
 ### Passo a passo em vídeo (`/passo-a-passo` e Central de Ajuda)
 
-O vídeo é gravado no sistema de verdade por `scripts/passo-a-passo/gravar.mjs`: cria uma empresa fictícia no Supabase LOCAL, faz o serviço inteiro clicando nos botões reais (cliente → orçamento → WhatsApp → aprovação no celular → agenda → ordem de serviço → gastos → faturamento) e monta o vídeo com legendas e capítulos.
+O vídeo é gravado no sistema de verdade por `scripts/passo-a-passo/gravar.mjs` (empresa fictícia no Supabase LOCAL, botões reais, legendas e capítulos).
 
-- Mudou um botão, uma tela ou um passo desse fluxo? **No mesmo commit**, grave de novo com a versão seguinte (`FFMPEG=<ffmpeg> node scripts/passo-a-passo/gravar.mjs v2`, com o Supabase local no ar e o build feito), apague a pasta da versão anterior em `public/passo-a-passo/` e atualize o texto do capítulo em `src/features/walkthrough/content.ts`.
-- Se um rótulo mudar, a gravação para com erro: corrija a cena em `scripts/passo-a-passo/cenas.mjs` em vez de contornar.
-- Confira o vídeo antes de commitar: sem texto cortado, sem tela de erro, sem dado real.
+- **Só regravar quando o dono pedir** ("atualize o passo a passo em vídeo"). Mudança no sistema não obriga a regravar no mesmo commit.
+- Ao regravar: versão seguinte (`FFMPEG=<ffmpeg> node scripts/passo-a-passo/gravar.mjs v2`, com o Supabase local no ar e o build feito), apagar a pasta da versão anterior em `public/passo-a-passo/` e conferir o texto dos capítulos em `src/features/walkthrough/content.ts`.
+- Não vai para a produção sem o dono pedir.
 
 ## Testes
 
