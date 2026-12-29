@@ -320,7 +320,7 @@ function OpenOrderForm({
 
   return (
     <>
-      <Card>
+      <Card data-tour="wo-checklist">
         <CardHeader>
           <CardTitle>Checklist</CardTitle>
         </CardHeader>
@@ -352,7 +352,7 @@ function OpenOrderForm({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-tour="wo-photos">
         <CardHeader>
           <CardTitle>Fotos</CardTitle>
         </CardHeader>
@@ -400,7 +400,7 @@ function OpenOrderForm({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-tour="wo-finish">
         <CardHeader>
           <CardTitle>Concluir</CardTitle>
         </CardHeader>
@@ -488,7 +488,7 @@ export function WorkOrderSheet({
 
       {!order && canStart ? (
         planAllows ? (
-          <Card>
+          <Card data-tour="wo-start">
             <CardContent className="flex flex-col gap-2">
               {error ? (
                 <Alert variant="destructive">
@@ -525,7 +525,7 @@ export function WorkOrderSheet({
 
       {order && !canFill ? (
         <>
-          <Card>
+          <Card data-tour="wo-checklist">
             <CardHeader>
               <CardTitle>Checklist</CardTitle>
             </CardHeader>
@@ -539,7 +539,7 @@ export function WorkOrderSheet({
               </ul>
             </CardContent>
           </Card>
-          <Card>
+          <Card data-tour="wo-photos">
             <CardHeader>
               <CardTitle>Fotos</CardTitle>
             </CardHeader>
@@ -560,7 +560,7 @@ export function WorkOrderSheet({
             </CardContent>
           </Card>
           {order.status === "completed" ? (
-            <Card>
+            <Card data-tour="wo-finish">
               <CardHeader>
                 <CardTitle>Assinatura do cliente</CardTitle>
               </CardHeader>

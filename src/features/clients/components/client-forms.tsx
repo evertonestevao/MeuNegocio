@@ -56,7 +56,7 @@ export function NewClientButton() {
       validate={parseClientForm}
       submitLabel="Salvar cliente"
       trigger={(open) => (
-        <Button onClick={open}>
+        <Button data-tour="clients-new" onClick={open}>
           <Plus className="size-4" /> Novo cliente
         </Button>
       )}

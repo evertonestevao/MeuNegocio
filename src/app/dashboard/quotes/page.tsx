@@ -52,7 +52,7 @@ export default async function QuotesPage({
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Orçamentos</h1>
           <p className="text-sm text-muted-foreground">Do rascunho ao fechamento. Só orçamentos fechados entram no faturamento.</p>
         </div>
-        <Button render={<Link href="/dashboard/quotes/new" />} nativeButton={false}>
+        <Button data-tour="quotes-new" render={<Link href="/dashboard/quotes/new" />} nativeButton={false}>
           <Plus className="size-4" /> Novo orçamento
         </Button>
       </div>

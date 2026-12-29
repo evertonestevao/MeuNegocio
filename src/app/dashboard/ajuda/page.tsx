@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { brand, salesWhatsappHref } from "@/config/brand";
 import { HELP_CATEGORIES } from "@/features/help/categories";
+import { ToursHelpCard } from "@/features/tours/components/tours-help-card";
 import { articlesFor, searchArticles } from "@/features/help/lookup";
 import { getActiveTenant } from "@/server/tenant";
 import type { HelpArticle } from "@/types/help";
@@ -50,6 +51,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           <Search className="size-4" /> Buscar
         </Button>
       </form>
+
+      {results ? null : <ToursHelpCard />}
 
       {results ? (
         <Card>

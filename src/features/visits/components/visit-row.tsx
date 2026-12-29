@@ -76,7 +76,7 @@ export function VisitRow({
           </Badge>
           <Badge variant="outline">{VISIT_KIND_LABEL[visit.kind]}</Badge>
           {visit.status === "in_progress" || visit.status === "completed" ? (
-            <Link href={`/dashboard/work-orders/${visit.id}`} className="px-1 text-sm font-medium text-primary hover:underline">
+            <Link href={`/dashboard/work-orders/${visit.id}`} data-tour="wo-link" className="px-1 text-sm font-medium text-primary hover:underline">
               Ordem de serviço
             </Link>
           ) : null}

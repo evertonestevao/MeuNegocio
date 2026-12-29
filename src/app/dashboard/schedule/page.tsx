@@ -108,7 +108,7 @@ export default async function SchedulePage({
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Agenda</h1>
           <p className="text-sm text-muted-foreground">Visitas técnicas e execuções, com a equipe escalada.</p>
         </div>
-        <NewVisitButton prefill={prefill} options={options} defaultOpen={params.new === "1"} />
+        <NewVisitButton prefill={prefill} options={options} defaultOpen={params.new === "1"} tourId="schedule-new" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -237,7 +237,7 @@ export default async function SchedulePage({
         ))}
       </ul>
 
-      <Card>
+      <Card data-tour="schedule-day">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="first-letter:uppercase">{formatLongDay(selected)}</CardTitle>
           <NewVisitButton key={selected} prefill={{ date: selected }} options={options} label="Nova visita neste dia" variant="outline" />

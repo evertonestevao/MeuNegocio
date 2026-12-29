@@ -119,12 +119,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <h1 className="font-heading text-2xl font-extrabold tracking-tight">Financeiro</h1>
           <p className="hidden text-sm text-muted-foreground sm:block">Faturado é o que foi vendido (serviços faturados, inteiros ou por medição); recebido é o dinheiro que entrou. Gastos e caixa, lado a lado.</p>
         </div>
-        <ReportButton companyName={active.name} cards={cards} today={today} compact />
+        <div data-tour="finance-report">
+          <ReportButton companyName={active.name} cards={cards} today={today} compact />
+        </div>
       </div>
 
       {/* Abas: Mês a mês (o mês escolhido nas setas) e Próximos meses (a partir de hoje). */}
       {/* Celular: um controle só, dividido ao meio. Computador: os dois botões arredondados. */}
-      <nav className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:gap-2 sm:bg-transparent sm:p-0" aria-label="Período do financeiro">
+      <nav data-tour="finance-tabs" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:gap-2 sm:bg-transparent sm:p-0" aria-label="Período do financeiro">
         {(["agora", "futuro"] as const).map((key) => (
           <Link
             key={key}
@@ -239,7 +241,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             </Button>
           )}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div data-tour="finance-metrics" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <MetricCard icon={TrendingUp} tone="info" label="Faturado" value={formatCents(overview.revenueCents)} hint={changeHint(overview.revenueChange)} />
             <MetricCard icon={HandCoins} tone="success" label="Recebido" value={formatCents(overview.receivedCents)} hint={changeHint(overview.receivedChange)} />
             <MetricCard icon={TrendingDown} tone="warning" label="Gastos" value={formatCents(overview.expenseCents)} hint={changeHint(overview.expenseChange)} />
@@ -283,7 +285,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               </details>
             </div>
             <div className="flex min-w-0 flex-col gap-4">
-            <Card>
+            <Card data-tour="finance-receivables">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                 <CardTitle>Contas a receber</CardTitle>
                 <Link href="/dashboard/finance/recebimentos" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary hover:underline">

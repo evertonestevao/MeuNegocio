@@ -32,7 +32,7 @@ export function VisitBrief({ visit, sheet, photoUrls }: { visit: VisitListItem; 
           </p>
         </div>
         {order ? (
-          <Link href={`/dashboard/work-orders/${visit.id}`} className="text-sm font-medium text-primary hover:underline">
+          <Link href={`/dashboard/work-orders/${visit.id}`} data-tour="wo-link" className="text-sm font-medium text-primary hover:underline">
             Abrir ordem de serviço
           </Link>
         ) : null}

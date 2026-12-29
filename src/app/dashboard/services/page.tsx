@@ -60,7 +60,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <div data-tour="page-title">
         <h1 className="font-heading text-2xl font-extrabold tracking-tight">Serviços</h1>
         <p className="text-sm text-muted-foreground">
           {seesMoney

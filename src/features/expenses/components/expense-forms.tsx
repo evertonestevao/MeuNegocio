@@ -361,12 +361,15 @@ export function NewExpenseButton({
   defaultQuoteId,
   label = "Novo gasto",
   variant = "default",
+  tourId,
 }: {
   options: ExpenseFormOptions;
   defaultDate: string;
   defaultQuoteId?: string;
   label?: string;
   variant?: "default" | "outline";
+  /** Ponto do tour guiado (`data-tour`). */
+  tourId?: string;
 }) {
   return (
     <DialogForm
@@ -375,7 +378,7 @@ export function NewExpenseButton({
       validate={parseExpenseForm}
       submitLabel="Salvar gasto"
       trigger={(open) => (
-        <Button variant={variant} onClick={open}>
+        <Button variant={variant} onClick={open} data-tour={tourId}>
           <Plus className="size-4" /> {label}
         </Button>
       )}

@@ -372,6 +372,7 @@ export function QuoteActions({
         </Button>
         {canSend || quote.status === "sent" ? (
           <Button
+            data-tour="quote-send"
             variant="outline"
             render={<a href={whatsappUrl(contact?.phone ?? null, text)} target="_blank" rel="noreferrer" onClick={markSentInBackground} />}
             nativeButton={false}

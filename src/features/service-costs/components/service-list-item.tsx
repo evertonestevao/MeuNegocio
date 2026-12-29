@@ -51,7 +51,7 @@ export function ServiceListItemCard({
   const resultTone = cost?.status === "loss" ? "text-destructive" : cost?.status === "low" ? "text-warning" : "text-success";
 
   return (
-    <Card className="gap-0 py-0">
+    <Card data-tour="service-item" className="gap-0 py-0">
       <CardContent className="flex flex-col gap-3 px-4 py-4">
         <Link href={`/dashboard/quotes/${quote.id}`} className="group flex items-start justify-between gap-3">
           <span className="flex min-w-0 flex-col">
@@ -125,7 +125,7 @@ export function ServiceListItemCard({
           </p>
         ) : null}
 
-        <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
+        <div data-tour="service-actions" className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
           {expenseOptions ? (
             <NewExpenseButton options={expenseOptions} defaultDate={today} defaultQuoteId={quote.id} label="Lançar gasto" variant="outline" />
           ) : null}

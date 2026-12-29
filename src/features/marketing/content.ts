@@ -221,7 +221,7 @@ export const benefits: { icon: LucideIcon; title: string; description: string }[
 export const faq = [
   {
     question: "E se eu tiver dúvida de como usar?",
-    answer: "Dentro do sistema há uma Central de Ajuda com o passo a passo de cada tarefa e um assistente no botão \"?\", que mostra a ajuda da tela em que você está. Se ainda precisar, fale com o suporte pelo WhatsApp.",
+    answer: "Dentro do sistema há tours guiados: a tela escurece e uma seta mostra onde tocar, na sua própria conta, do primeiro orçamento ao financeiro. Há também uma Central de Ajuda com o passo a passo de cada tarefa e um assistente no botão \"?\", que mostra a ajuda da tela em que você está. Se ainda precisar, fale com o suporte pelo WhatsApp.",
   },
   {
     question: "Preciso instalar alguma coisa?",

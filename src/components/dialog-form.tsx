@@ -75,6 +75,7 @@ export function DialogForm({
         {/* No celular, folha que sobe de baixo: título fixo, campos rolando e botões sempre à vista. */}
         <DialogContent
           className={SHEET_CLASS}
+          data-tour="form-dialog"
           // Em tela de toque, não foca o primeiro campo: o teclado subiria e cobriria metade do formulário.
           // O botão que abre a folha não é o gatilho do Dialog, então o tipo de interação não chega aqui.
           initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? headerRef.current : true)}

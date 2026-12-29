@@ -262,12 +262,15 @@ export function NewVisitButton({
   defaultOpen,
   label = "Nova visita",
   variant = "default",
+  tourId,
 }: {
   prefill: VisitPrefill;
   options: VisitFormOptions;
   defaultOpen?: boolean;
   label?: string;
   variant?: "default" | "outline";
+  /** Ponto do tour guiado (`data-tour`). */
+  tourId?: string;
 }) {
   return (
     <DialogForm
@@ -277,7 +280,7 @@ export function NewVisitButton({
       submitLabel="Salvar visita"
       defaultOpen={defaultOpen}
       trigger={(open) => (
-        <Button variant={variant} onClick={open}>
+        <Button variant={variant} onClick={open} data-tour={tourId}>
           <Plus className="size-4" /> {label}
         </Button>
       )}

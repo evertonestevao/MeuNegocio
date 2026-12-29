@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "@/lib/errors";
-import type { UserRepository } from "@/services/userService";
+import { TOURS_OFFERED_KEY, type UserRepository } from "@/services/userService";
 import type { Profile } from "@/types/database";
 
 export function createSupabaseUserRepository(client: SupabaseClient): UserRepository {
@@ -30,6 +30,13 @@ export function createSupabaseUserRepository(client: SupabaseClient): UserReposi
         .eq("id", userData.user.id);
       if (error) {
         throw new AppError("internal_error", "Falha ao atualizar perfil", error);
+      }
+    },
+
+    async markToursOffered(at) {
+      const { error } = await client.auth.updateUser({ data: { [TOURS_OFFERED_KEY]: at } });
+      if (error) {
+        throw new AppError("internal_error", "Falha ao salvar a preferência de tours", error);
       }
     },
   };

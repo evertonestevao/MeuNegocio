@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { brand } from "@/config/brand";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/providers/tenant-provider";
+import { TourProvider } from "@/providers/tour-provider";
 import { HelpAssistant } from "@/features/help/components/help-assistant";
 import { Breadcrumbs } from "./breadcrumbs";
 import { CompanySwitcher } from "./company-switcher";
@@ -29,6 +30,8 @@ export interface AppShellProps extends UserMenuProps {
   area?: { home: ShellNavItem; items: ShellNavItem[] };
   /** Convites pendentes PARA o usuário — badge de atenção em Configurações. */
   pendingInvitesCount?: number;
+  /** Primeiro acesso: a escolha de tours guiados abre sozinha. */
+  offerTours?: boolean;
   children: React.ReactNode;
 }
 
@@ -41,6 +44,7 @@ export function AppShell({
   canCreateCompany = false,
   area,
   pendingInvitesCount = 0,
+  offerTours = false,
   children,
   ...user
 }: AppShellProps) {
@@ -62,7 +66,7 @@ export function AppShell({
     });
   }
 
-  return (
+  const shell = (
     <div className="flex min-h-svh w-full bg-app-canvas">
       {/* Sidebar desktop: some abaixo de lg; colapsa para rail de ícones. */}
       <aside
@@ -133,6 +137,9 @@ export function AppShell({
       </div>
     </div>
   );
+
+  // Os tours guiados são da área da empresa: o painel e a área do vendedor não têm.
+  return area ? shell : <TourProvider offer={offerTours}>{shell}</TourProvider>;
 }
 
 function TenantMobileNav({
@@ -201,6 +208,7 @@ function SidebarNav({
           <Link
             key={item.href}
             href={item.href}
+            data-tour={`nav:${item.href}`}
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",

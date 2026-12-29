@@ -75,7 +75,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             <Button variant="outline" render={<Link href={`/dashboard/schedule?new=1&client=${client.id}`} />} nativeButton={false}>
               <CalendarDays className="size-4" /> Agendar visita
             </Button>
-            <Button render={<Link href={`/dashboard/quotes/new?client=${client.id}`} />} nativeButton={false}>
+            <Button data-tour="client-new-quote" render={<Link href={`/dashboard/quotes/new?client=${client.id}`} />} nativeButton={false}>
               <Plus className="size-4" /> Novo orçamento
             </Button>
           </div>
@@ -86,7 +86,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card data-tour="client-contacts">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>Contatos</CardTitle>
             <ContactFormButton clientId={client.id} />

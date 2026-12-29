@@ -3,35 +3,47 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleHelp, MessageCircle, Send } from "lucide-react";
+import { CircleHelp, Compass, MessageCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { brand, salesWhatsappHref } from "@/config/brand";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/providers/tenant-provider";
+import { useTours } from "@/providers/tour-provider";
 import { type ChatOption, useHelpChat } from "./use-help-chat";
 
 /** Botão "?" do topo: assistente de perguntas prontas, começando pela ajuda da tela aberta. */
 export function HelpAssistant() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { openPicker } = useTours();
   return (
     <>
-      <Button variant="ghost" size="icon" aria-label="Abrir a ajuda" title="Ajuda" onClick={() => setOpen(true)} className="hover:bg-sidebar-accent lg:hover:bg-muted">
+      <Button data-tour="help-button" variant="ghost" size="icon" aria-label="Abrir a ajuda" title="Ajuda" onClick={() => setOpen(true)} className="hover:bg-sidebar-accent lg:hover:bg-muted">
         <CircleHelp className="size-5" />
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
           {/* A conversa recomeça a cada vez, já com a tela de onde a pessoa veio. */}
-          {open ? <Conversation key={pathname} pathname={pathname} onNavigate={() => setOpen(false)} /> : null}
+          {open ? (
+            <Conversation
+              key={pathname}
+              pathname={pathname}
+              onNavigate={() => setOpen(false)}
+              onTours={() => {
+                setOpen(false);
+                openPicker();
+              }}
+            />
+          ) : null}
         </SheetContent>
       </Sheet>
     </>
   );
 }
 
-function Conversation({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+function Conversation({ pathname, onNavigate, onTours }: { pathname: string; onNavigate: () => void; onTours: () => void }) {
   const { active } = useTenant();
   const chat = useHelpChat(active.role, pathname);
   const [query, setQuery] = useState("");
@@ -70,6 +82,9 @@ function Conversation({ pathname, onNavigate }: { pathname: string; onNavigate: 
       <SheetHeader className="border-b px-4 py-3 pr-12">
         <SheetTitle>Ajuda</SheetTitle>
         <SheetDescription>Respostas rápidas sobre o {brand.name}.</SheetDescription>
+        <Button variant="outline" size="sm" className="mt-1 self-start" onClick={onTours}>
+          <Compass className="size-4" /> Fazer um tour guiado
+        </Button>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-muted/40 p-4" aria-live="polite">
         {chat.messages.map((message, index) => (

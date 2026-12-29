@@ -117,7 +117,7 @@ export default async function DashboardPage() {
             {formatLongDay(today)} · <span className="break-words">{active.name}</span> · {ROLE_LABEL[active.role]}
           </p>
         </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+        <div data-tour="home-actions" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <Button variant="outline" render={<Link href="/dashboard/schedule?new=1" />} nativeButton={false}>
             <CalendarPlus className="size-4" /> Nova visita
           </Button>
@@ -129,7 +129,7 @@ export default async function DashboardPage() {
 
       {firstSteps ? <FirstStepsCard steps={firstSteps} /> : null}
 
-      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${finance ? "lg:grid-cols-4" : ""}`}>
+      <div data-tour="home-metrics" className={`grid grid-cols-2 gap-3 sm:gap-4 ${finance ? "lg:grid-cols-4" : ""}`}>
         <MetricCard
           icon={CalendarDays}
           tone="info"

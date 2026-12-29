@@ -181,8 +181,8 @@ export default async function ExpensesPage({
         </div>
         <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
         <ReportButton companyName={active.name} cards={cards} today={today} />
-        {tab === "entries" ? <NewExpenseButton options={options} defaultDate={selected ?? defaultDate} /> : null}
-        {tab === "payables" ? <NewExpenseButton options={options} defaultDate={today} /> : null}
+        {tab === "entries" ? <NewExpenseButton options={options} defaultDate={selected ?? defaultDate} tourId="expenses-new" /> : null}
+        {tab === "payables" ? <NewExpenseButton options={options} defaultDate={today} tourId="expenses-new" /> : null}
         {tab === "recurring" ? <NewTemplateButton options={options} defaultStart={`${today.slice(0, 7)}-01`} /> : null}
         {tab === "categories" ? <CategoryFormButton /> : null}
         {tab === "suppliers" ? <SupplierFormButton /> : null}

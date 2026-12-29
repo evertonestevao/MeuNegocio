@@ -11,6 +11,24 @@ const MANAGERS = ["owner", "admin"] as const;
 
 export const HELP_ARTICLES: HelpArticle[] = [
   {
+    slug: "tours-guiados",
+    title: "Tours guiados: aprenda fazendo, com uma seta mostrando onde tocar",
+    category: "comece",
+    summary: "Escolha um assunto e o sistema mostra cada botão na sua própria tela, passo a passo.",
+    steps: [
+      "Em Ajuda, no cartão Tours guiados, toque no assunto que quer aprender. Também dá para abrir pelo botão ? do topo, em Fazer um tour guiado.",
+      "A tela escurece e uma seta aponta para o ponto aceso. Leia e toque em Próximo, ou toque no ponto aceso quando o tour pedir.",
+      "Nos formulários, preencha e salve: o tour segue sozinho. No celular, Recolher esconde o texto enquanto você preenche.",
+      "Pular tour encerra quando quiser. Os tours continuam aqui para fazer de novo.",
+    ],
+    tips: [
+      "O tour usa a sua conta de verdade: o que você cadastrar durante ele fica salvo.",
+      "No primeiro acesso, a escolha de tours abre sozinha. Se tocar em Agora não, ela não abre de novo, mas os tours ficam sempre aqui.",
+    ],
+    keywords: ["tour", "tutorial", "guia", "guiado", "aprender", "começar", "passo a passo", "como usar", "onboarding"],
+    screens: [],
+  },
+  {
     slug: "comece-por-aqui",
     title: "Comece por aqui: os 5 primeiros passos",
     category: "comece",
@@ -35,7 +53,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Em Orçamentos, toque em Novo orçamento.",
       "Escolha o cliente (digite o nome ou o CPF/CNPJ) e o local do serviço.",
-      "Adicione os itens: Adicionar do catálogo traz nome e preço prontos; Adicionar item cria um item só deste orçamento.",
+      "Adicione os itens: Adicionar do catálogo traz nome e preço prontos; Item avulso cria um item só deste orçamento.",
       "Se quiser, dê desconto (em R$ ou %) e escolha as condições de pagamento.",
       "Toque em Salvar rascunho. Depois, Enviar pelo WhatsApp manda a mensagem com o link de aprovação. Copiar link de aprovação serve para mandar por outro meio.",
     ],

@@ -20,3 +20,14 @@ export async function updateProfileAction(
     return toActionError(err);
   }
 }
+
+/** A escolha de tours guiados apareceu (a pessoa começou um ou fechou): não abre sozinha de novo. */
+export async function markToursOfferedAction(): Promise<ActionState> {
+  try {
+    const client = await getSupabaseServerClient();
+    await createUserService(createSupabaseUserRepository(client)).markToursOffered();
+    return { success: "ok" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}

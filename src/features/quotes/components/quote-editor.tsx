@@ -109,7 +109,7 @@ export function QuoteEditor({
           <QuoteSummary quote={quote} items={items} client={client} />
         ) : (
           <>
-            <Card>
+            <Card data-tour="quote-data">
               <CardHeader>
                 <CardTitle>Dados</CardTitle>
               </CardHeader>
@@ -182,7 +182,7 @@ export function QuoteEditor({
               </CardContent>
             </Card>
 
-            <Card>
+            <Card data-tour="quote-items">
               <CardHeader>
                 <CardTitle>Itens</CardTitle>
               </CardHeader>
@@ -439,7 +439,7 @@ export function QuoteEditor({
                     Alterações não salvas. Salve antes de enviar ou baixar o PDF.
                   </p>
                 ) : null}
-                <Button disabled={pending} onClick={save}>
+                <Button data-tour="quote-save" disabled={pending} onClick={save}>
                   {pending ? "Salvando..." : "Salvar rascunho"}
                 </Button>
               </>

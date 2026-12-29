@@ -15,7 +15,7 @@ import { getDemoProfile } from "@/server/demo/mode";
 import { isSignupOpen } from "@/server/signup";
 import { isOnboardingPending } from "@/server/signupFlow";
 import { getTermsService } from "@/server/terms";
-import { createUserService } from "@/services/userService";
+import { createUserService, wereToursOffered } from "@/services/userService";
 import { getAreaLinks, getNoCompanyDestination } from "@/modules/resellers/areaAccess";
 import { TenantProvider } from "@/providers/tenant-provider";
 import { TrialBanner } from "@/features/billing/components/trial-banner";
@@ -86,6 +86,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         pendingInvitesCount={myInvites.length}
         areaLinks={areaLinks}
         canCreateCompany={canCreateCompany}
+        offerTours={!demoProfile && !wereToursOffered(userData.user.user_metadata)}
       >
         {demoProfile ? <DemoBanner profile={demoProfile} signupOpen={isSignupOpen()} /> : null}
         {access?.inCardlessTrial && access.trialEndsAt ? (

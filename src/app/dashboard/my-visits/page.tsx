@@ -20,7 +20,7 @@ function VisitCard({ visit, today, now }: { visit: VisitSheet; today: string; no
   const overdue = isVisitOverdue(visit, now);
   return (
     <li>
-      <Link href={`/dashboard/work-orders/${visit.id}`}>
+      <Link href={`/dashboard/work-orders/${visit.id}`} data-tour="wo-link">
         <Card className="py-3 hover:bg-muted/50">
           <CardContent className="flex items-start gap-3 px-4">
             <div className="flex w-16 shrink-0 flex-col text-sm">

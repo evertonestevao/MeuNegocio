@@ -49,13 +49,13 @@ export function MobileNav({
         className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         {tabs.map((item) => (
-          <Link key={item.href} href={item.href} aria-current={isActive(item) ? "page" : undefined} className={tabClass(isActive(item))}>
+          <Link key={item.href} href={item.href} data-tour={`nav:${item.href}`} aria-current={isActive(item) ? "page" : undefined} className={tabClass(isActive(item))}>
             <item.icon className="size-5" aria-hidden />
             <span className="max-w-full truncate px-0.5">{item.title}</span>
             {isActive(item) ? marker : null}
           </Link>
         ))}
-        <button type="button" onClick={() => setOpen(true)} className={tabClass(moreActive)}>
+        <button type="button" data-tour="nav:more" onClick={() => setOpen(true)} className={tabClass(moreActive)}>
           <span className="relative">
             <MoreHorizontal className="size-5" aria-hidden />
             {pendingInvitesCount > 0 ? <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-destructive" aria-label={`${pendingInvitesCount} convite(s) pendente(s)`} /> : null}
@@ -72,7 +72,7 @@ export function MobileNav({
           </SheetHeader>
           <div className="flex flex-col gap-2 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {more.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className={SHEET_ROW}>
+              <Link key={item.href} href={item.href} data-tour={`nav:${item.href}`} onClick={() => setOpen(false)} className={SHEET_ROW}>
                 <item.icon className="size-5 text-primary" aria-hidden />
                 <span className="flex-1">{item.title}</span>
                 {item.href === "/dashboard/settings" && pendingInvitesCount > 0 ? (

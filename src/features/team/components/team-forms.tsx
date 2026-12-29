@@ -225,7 +225,7 @@ export function NewEmployeeButton({ users }: { users: LinkableUser[] }) {
       validate={parseEmployeeForm}
       submitLabel="Salvar"
       trigger={(open) => (
-        <Button onClick={open}>
+        <Button data-tour="team-new" onClick={open}>
           <Plus className="size-4" /> Nova pessoa
         </Button>
       )}
